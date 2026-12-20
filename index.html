@@ -1090,6 +1090,14 @@ canvas.gl-main{filter:saturate(1.28) contrast(1.1) brightness(1.0)}
 .cflag{position:absolute;right:-6px;bottom:-5px;font-size:13px;font-style:normal;line-height:1;pointer-events:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
 .cflag:empty{display:none}
 
+/* v33: gol yazısı ekranın ortasında çıkıp uçarak gider */
+.tk-goal{position:fixed;left:0;right:0;top:29%;z-index:60}
+.tk-goal.on{animation:tkGoal2 1.9s cubic-bezier(.2,.9,.3,1) forwards}
+@keyframes tkGoal2{0%{opacity:0;transform:scale(.35) rotate(-6deg)}14%{opacity:1;transform:scale(1.15) rotate(2deg)}24%{transform:scale(1)}70%{opacity:1;transform:scale(1)}100%{opacity:0;transform:translateY(-140px) scale(.7)}}
+/* v33: spiker baloncuğu yarı saydam */
+.comm-bar{background:linear-gradient(90deg,rgba(255,255,255,.52),rgba(236,253,245,.42));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:0 6px 18px -10px rgba(0,0,0,.45)}
+.comm-bar.show{opacity:.9}
+
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#14532d">
@@ -3004,10 +3012,20 @@ function initEngine() {
       const p = new THREE.Mesh(new THREE.PlaneGeometry(width, len), new THREE.MeshLambertMaterial({ map: tex }));
       p.rotation.x = -ang; p.position.set(0, y0 + len / 2 * Math.sin(ang) + 2, -z0 - len / 2 * Math.cos(ang)); grp.add(p);
       const wall = new THREE.Mesh(new THREE.BoxGeometry(width, k ? 3 : 2.2, 1), k ? dark : concrete); wall.position.set(0, y0 + (k ? 1 : 1.1), -z0 + 0.4); grp.add(wall);
-      if (k) upperP.push(p, wall);
+      // v34: gerçek basamaklar + koltuk sıraları (düz boyalı yüzey yerine)
+      p.material.visible = false;
+      const steps = stepStandMesh(width, len, ang, y0, z0); grp.add(steps);
+      if (k) upperP.push(p, wall, steps);
+      (ENG.seatMeshes = ENG.seatMeshes || []).push(steps);
       (grp.userData.tiers = grp.userData.tiers || []).push({ y0, z0, len, width, ang, k, plane: p });
     });
     const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 4, 1, 22), roofM); roof.position.set(0, 44, -18); roof.rotation.x = -0.12; grp.add(roof);
+    { // v34: çatı ön alını, alt yüzey, makas kirişleri
+      const fas = new THREE.Mesh(new THREE.BoxGeometry(width + 4, 2.6, 0.7), lam('#e2e8f0')); fas.position.set(0, -0.8, 11.2); roof.add(fas);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(width + 4.1, 0.5, 0.75), new THREE.MeshBasicMaterial({ color: 0x38bdf8 })); strip.position.set(0, -1.6, 11.25); roof.add(strip);
+      const under = new THREE.Mesh(new THREE.PlaneGeometry(width + 3.6, 21.6), lam('#5b6780')); under.rotation.x = Math.PI / 2; under.position.set(0, -0.52, 0); roof.add(under);
+      for (let i = 0; i <= width / 14; i++) { const tr = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.6, 21), lam('#94a3b8')); tr.position.set(-width / 2 + i * 14, 1.2, 0); roof.add(tr); }
+    }
     const back = new THREE.Mesh(new THREE.PlaneGeometry(width, 46), dark); back.position.set(0, 22, -34); grp.add(back);
     for (let i = 0; i < width / 12; i++) { const l = new THREE.Mesh(new THREE.BoxGeometry(3, 0.3, 0.6), new THREE.MeshBasicMaterial({ color: 0xfff6d5 })); l.position.set(-width / 2 + 6 + i * 12, 43.3, -8); grp.add(l); lightsP.push(l); }
     grp.userData = { upper: upperP, roof, back, lights: lightsP, tiers: grp.userData.tiers };
@@ -3388,6 +3406,49 @@ function computeAimCam(snap) {
   ms.cam = { pos: f.pos, look: f.look, up, D: f.D, H: f.H };
   if (snap) { ENG.camPos.copy(ms.cam.pos); ENG.camLook.copy(ms.cam.look); }
 }
+// v34: basamaklı tribün geometrisi — basamak, yükselti, koltuk sırtları, merdiven aralıkları, yan duvarlar
+function stepStandMesh(width, len, ang, y0, z0) {
+  const P = [], N = [], C = [], sinA = Math.sin(ang), cosA = Math.cos(ang), seatIdx = [];
+  const col = h => new THREE.Color(h);
+  const quad = (a, b, c, d, n, cl, seat) => { if (seat) seatIdx.push(P.length / 3); [a, b, c, a, c, d].forEach(v => { P.push(v[0], v[1], v[2]); N.push(n[0], n[1], n[2]); C.push(cl.r, cl.g, cl.b); }); };
+  const W = width / 2, AIS = 26, AW = 1.7;
+  const aisles = []; for (let x = -W + AIS / 2; x < W - 4; x += AIS) aisles.push(x);
+  const segs = []; { let x0 = -W; aisles.forEach(a => { segs.push([x0, a - AW / 2, false], [a - AW / 2, a + AW / 2, true]); x0 = a + AW / 2; }); segs.push([x0, W, false]); }
+  const tA = col('#4a5468'), tB = col('#434c5f'), riser = col('#262d3b'), aisleC = col('#9aa3b2'), seatC = col('#64748b');
+  let prevH = y0 + 2 - 0.55, k = 0, lastZ = -z0;
+  for (; 1.35 + 1.3 * k <= len; k++) {
+    const d0 = 0.05 + 1.3 * k, d1 = d0 + 1.3, h = y0 + 2 + (0.7 + 1.3 * k) * sinA - 0.15;
+    const zf = -z0 - d0 * cosA, zb = -z0 - d1 * cosA; lastZ = zb;
+    segs.forEach(([xa, xb, ais]) => {
+      const tc = ais ? aisleC : (k % 2 ? tA : tB);
+      quad([xa, h, zf], [xb, h, zf], [xb, h, zb], [xa, h, zb], [0, 1, 0], tc);            // basamak
+      quad([xa, prevH, zf], [xb, prevH, zf], [xb, h, zf], [xa, h, zf], [0, 0, 1], ais ? aisleC.clone().multiplyScalar(0.7) : riser); // yükselti
+      if (!ais) { const sz = zb + 0.32, sh = 0.62; // koltuk sırtı + oturak
+        quad([xa + 0.1, h, sz], [xb - 0.1, h, sz], [xb - 0.1, h + sh, sz - 0.05], [xa + 0.1, h + sh, sz - 0.05], [0, 0.15, 1], seatC, true);
+        quad([xa + 0.1, h + 0.32, sz + 0.45], [xb - 0.1, h + 0.32, sz + 0.45], [xb - 0.1, h + 0.32, sz], [xa + 0.1, h + 0.32, sz], [0, 1, 0], seatC.clone().multiplyScalar(0.8), true);
+      }
+    });
+    prevH = h;
+  }
+  const topH = prevH + 0.8, endC = col('#2b3346');
+  [-1, 1].forEach(sd => { const x = sd * W, n = [sd, 0, 0]; // yan duvarlar
+    const a = [x, y0, -z0 + 0.9], b = [x, y0 + 2.6, -z0 + 0.9], c = [x, topH + 1.2, lastZ - 0.4], d = [x, y0, lastZ - 0.4];
+    if (sd < 0) quad(d, c, b, a, n, endC); else quad(a, b, c, d, n, endC);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = true;
+  m.userData.seatIdx = seatIdx; return m;
+}
+// Koltuk renklerini takım renklerine boya (sıra sıra hafif ton farkı + arada ikinci renk deseni)
+function recolorSeats(hc, hc2, ac) {
+  (ENG.seatMeshes || []).forEach((m, i) => {
+    const gi = Math.floor(i / 2), away = gi === 3 && i % 2 === 1;
+    const c1 = new THREE.Color(away ? ac : hc), c2 = new THREE.Color(away ? '#e5e7eb' : hc2), col = m.geometry.attributes.color, pos = m.geometry.attributes.position;
+    m.userData.seatIdx.forEach((v0, j) => { const x = pos.getX(v0), row = Math.round(pos.getY(v0)); const useB = (Math.floor((x + 200) / 9) + row) % 7 === 0; const c = (useB ? c2 : c1).clone().multiplyScalar((j % 2 ? 0.78 : 0.95) * (row % 2 ? 0.92 : 1)); for (let q = 0; q < 6; q++) col.setXYZ(v0 + q, c.r, c.g, c.b); });
+    col.needsUpdate = true;
+  });
+}
 // v16: 3D seyirciler — her basamakta ayrı ayrı duran insan figürleri (tek çizimde)
 function crowdAtlas(c1, c2) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 256; const x = c.getContext('2d');
@@ -3465,6 +3526,7 @@ function recolorCrowd() {
   const h = ms.home || {}, a = ms.away || {};
   const hc = h.bg || '#ef4444', hc2 = h.isNation ? h.text : (h.text || '#facc15'), ac = a.bg || '#3b82f6';
   const dn = ms.crowdDens == null ? 0.93 : ms.crowdDens; ENG.crowdTex.forEach((t, i) => { const nt = crowdTexture(i % 4 === 3 ? ac : hc, i % 4 === 3 ? (a.text || '#fff') : hc2, 0); t.image = nt.image; t.needsUpdate = true; });
+  try { recolorSeats(hc, hc2, ac); } catch (e) { console.warn(e); }
   try { buildCrowd(hc, hc2, ac, a.text || '#ffffff', dn); } catch (e) { console.warn(e); }
 }
 function syncMeshes() {
@@ -6701,7 +6763,7 @@ function agePlayer() {
     return;
   }
   if (game.age < 30) return;
-  const d = game.age - 29, sp = hasStaff('st_speed') ? 0.6 : 1;
+  const d = game.age - 29, sp = 1;
   const drop = { pace: (1.1 + d * 0.55) * sp, power: d * 0.35, tech: d * 0.12, freekick: -0.3, pass: -0.2, penalty: -0.2 };
   const parts = [];
   Object.entries(drop).forEach(([k, v]) => { const v2 = Math.round(v * rnd(0.8, 1.2) * 10) / 10; game[k] = clamp(game[k] - v2, 35, 99); if (Math.abs(v2) >= 0.4) parts.push(`${STAT_NAMES[k]} ${v2 > 0 ? '-' : '+'}${Math.abs(v2).toFixed(1)}`); });
@@ -6908,6 +6970,10 @@ function musicStart() {
 function musicStop() { if (!MUSIC) return; const a = audio(); const m = MUSIC; MUSIC = null; clearInterval(m.iv); try { m.out.gain.setTargetAtTime(0, a.currentTime, 0.3); setTimeout(() => m.out.disconnect(), 1500); } catch (e) {} }
 document.addEventListener('pointerdown', () => { try { audio(); setTimeout(musicUpdate, 50); if (AC && AC.state === 'running' && !CROWD_BUF.goal) setTimeout(prerenderCrowd, 300); } catch (e) {} });
 document.addEventListener('visibilitychange', () => { try { if (!document.hidden && AC && AC.state !== 'running') AC.resume(); musicUpdate(); } catch (e) {} });
+// v33: uygulama arka plana atılınca/kapanınca kaydet; tarayıcıdan kalıcı depolama iste
+document.addEventListener('visibilitychange', () => { try { if (document.hidden && game && !ms) saveGame(); } catch (e) {} });
+addEventListener('pagehide', () => { try { if (game && !ms) saveGame(); } catch (e) {} });
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
 // ==================== v19: SORU-CEVAP BANKASI ====================
 // Her sorunun kendine ait, soruyla uyumlu cevapları var. Biçim: 'Metin|efekt|etiket'
@@ -8468,7 +8534,7 @@ function uiTkBoard() {
   { const bb = $('tkBenchBtn'); if (bb) bb.classList.toggle('hidden', !(ms.type === 'match' && ms.subMin && ms.minute < ms.subMin - 1 && ms.mode === 'sim' && !ms.htPause && !ms.sentOff)); }
   { const o = $('tkOff'); if (o) { const so = ms.type === 'match' && ms.sentOff; o.classList.toggle('hidden', !so); if (so) { const M = { red: ['🟥', 'KIRMIZI KART!', 'Oyundan atıldın. Takımın 10 kişi devam ediyor.'], inj: ['🤕', 'SAKATLANDIN', 'Sedyeyle oyundan çıktın.'], tired: ['🔋', 'OYUNDAN ALINDIN', 'Enerjin bitti, hoca seni kenara aldı.'] }[ms.sentOff] || ['🔄', 'OYUNDAN ALINDIN', 'Hoca değişiklik yaptı.']; $('tkOffI').textContent = M[0]; $('tkOffT').textContent = M[1]; $('tkOffD').textContent = M[2]; } } } $('tkBar').style.width = Math.min(100, ms.minute / 90 * 100) + '%';
 }
-function uiTkGoal(T, c) { const g = $('tkGoal'); g.onanimationend = () => g.classList.remove('on'); g.innerHTML = `<b>GOOOL!</b><span>${esc(T.name)}</span>`; g.style.setProperty('--gc', c); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
+function uiTkGoal(T, c) { const g = $('tkGoal'); if (g.parentNode !== document.body) document.body.appendChild(g); g.onanimationend = () => g.classList.remove('on'); g.innerHTML = `<b>GOOOL!</b><span>${esc(T.name)}</span>`; g.style.setProperty('--gc', c); g.classList.remove('on'); void g.offsetWidth; g.classList.add('on'); }
 function uiTickerLine(min, txt, type) {
   const l = $('tickerList'), C = tkColors(), c = type === 'us' ? C.us : type === 'opp' ? C.op : null;
   l.insertAdjacentHTML('afterbegin', `<div class="tk ${type === 'us' ? 'us' : type === 'opp' ? 'opp' : ''}" ${c ? `style="--tc:${c}"` : ''}><b>${min}'</b><span>${esc(txt)}</span></div>`);
@@ -8489,7 +8555,7 @@ function uiQuitMatch() {
 
 // ==================== MAÇ ÖZETİ ====================
 let sumRes = null;
-function weeklyRegen() { const home = homeObj(); return Math.round(34 + (home ? home.rest : 0) + (hasStaff('st_fit') ? 6 : 0) + (hasStaff('st_diet') ? 3 : 0)); }
+function weeklyRegen() { const home = homeObj(); return Math.round(34 + (home ? home.rest : 0)); }
 function sumEnergyHTML(res) { // v23: maç sonu enerji ve toparlanma tahmini
   if (!game || (res.ev && res.ev.key === 'camp')) return '';
   const end = Math.round(res.played ? (res.endEnergy != null ? Math.max(5, res.endEnergy) : Math.max(5, game.energy - 18 * ((EFFORTS[game.effortPref] || EFFORTS.normal).drain * 0.6 + 0.4))) : C100(game.energy + 6));
@@ -8666,7 +8732,7 @@ function commentate(type) {
   let el = document.getElementById('commBar');
   if (!el) { el = document.createElement('div'); el.id = 'commBar'; el.className = 'comm-bar'; ($('s-match') || document.body).appendChild(el); }
   el.innerHTML = `<span class="mic">🎙️</span><span>${esc(txt)}</span>`; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
-  clearTimeout(commT); commT = setTimeout(() => el.classList.remove('show'), 3200);
+  clearTimeout(commT); commT = setTimeout(() => el.classList.remove('show'), 1700);
   // v25: sesli spiker kaldırıldı
 }
 
