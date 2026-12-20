@@ -1,0 +1,11 @@
+DREAM OF FOOTBALL - UYGULAMA OLARAK KURMA
+
+1) https://app.netlify.com/drop adresini bilgisayardan aç.
+2) Bu "app" klasörünü (zip'ten çıkarılmış hali) sayfaya sürükle bırak. Ücretsiz, üyeliksiz bir link verir.
+3) Linki telefonda aç:
+   - Android (Chrome): menü (⋮) > "Uygulamayı yükle" / "Ana ekrana ekle"
+   - iPhone (Safari): Paylaş > "Ana Ekrana Ekle"
+4) Artık ana ekranda ikonuyla açılan, tam ekran ve internetsiz çalışan bir uygulaman var.
+
+Play Store'a koymak için: bu linki PWABuilder.com'a ver, "Android paketi" indir,
+Google Play geliştirici hesabı (tek seferlik 25$) ile yükle.
