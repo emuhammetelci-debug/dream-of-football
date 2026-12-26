@@ -1921,6 +1921,13 @@ html.pwa{--safeT:calc(env(safe-area-inset-top, 0px) + 16px)}
   repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 64px,rgba(0,0,0,.05) 64px 128px),
   linear-gradient(180deg,#145a2a 0%,#0f4a22 45%,#0a3819 100%)!important}
 html,body{background:#082e14!important}
+.cz-foot{display:none!important}
+/* v56: mağazadaki kumarhane kartı sayfayı doldurur */
+.cz-entry{height:calc(var(--appH,100vh) - 218px - var(--safeT) - var(--safeB))!important;min-height:300px;gap:18px!important}
+.cz-entry-neon{font-size:min(11.5vw,54px)!important;letter-spacing:.04em!important;white-space:nowrap}
+.cz-entry-icons{font-size:62px!important;gap:24px!important}
+.cz-entry-sub{font-size:15px!important}
+.cz-entry-go{font-size:20px!important;padding:16px 34px!important}
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -9336,8 +9343,7 @@ function renderCasino() {
     <div class="cz-tabs">${[['slot', '🎰', 'Slot'], ['bj', '🃏', '21'], ['rl', '🎡', 'Rulet']].map(([k, i, n]) => `<button class="${CAS.game === k ? 'on' : ''}" onclick="casGame('${k}')"><span>${i}</span>${n}</button>`).join('')}</div>
     <div class="cz-stage" id="casStage">${CAS.game === 'slot' ? slotHTML() : CAS.game === 'bj' ? bjHTML() : rlHTML()}</div>
     <div class="cz-chips-lbl">BAHİS</div><div class="cz-chips" id="casChips"></div>
-    ${g.n >= 6 ? `<div class="cz-warn">⚠️ Bu hafta ${g.n} el oynadın. 8 elden sonra her oyun hoca ve yönetimle ilişkini düşürür.</div>` : ''}
-    <div class="cz-foot">Bu hafta ${g.n} el • Kazanç +${fmt(g.won || 0)} • Kayıp -${fmt(g.lost || 0)}</div>`;
+    ${g.n >= 6 ? `<div class="cz-warn">⚠️ Bu hafta ${g.n} el oynadın. 8 elden sonra her oyun hoca ve yönetimle ilişkini düşürür.</div>` : ''}`;
   casChips();
   if (CAS.game === 'slot') slotInit();
   if (CAS.game === 'bj') bjMount();
@@ -9571,8 +9577,7 @@ function casinoHTML() {
     <div class="cz-entry-sub">Slot makinesi • 21 masası • Rulet</div>
     <button class="cz-entry-go">KUMARHANEYE GİT ›</button>
   </div>
-  <div class="card mt12"><div class="line-list"><div><span>Bu hafta oynanan el</span><span>${g.n}</span></div><div><span>Toplam kazanç / kayıp</span><span><span class="green">+${fmt(g.won || 0)}</span> / <span class="red">-${fmt(g.lost || 0)}</span></span></div></div>
-  ${g.n >= 6 ? '<div class="alert red mt8"><span class="ai">⚠️</span><span class="small">Bu hafta çok oynadın. Hoca ve yönetim duymaya başladı.</span></div>' : ''}</div>`;
+  ${g.n >= 6 ? '<div class="alert red mt8"><span class="ai">⚠️</span><span class="small">Bu hafta çok oynadın. Hoca ve yönetim duymaya başladı.</span></div>' : ''}`;
 }
 // Sevgili ya da takım arkadaşları kumarhaneye çağırır (yaşam olayı)
 function casinoInviteDialog(next) {
@@ -9859,7 +9864,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v54 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
+    <div class="hint center mt12">Dream of Football v56 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -11443,7 +11448,8 @@ if (SETTINGS.lang === 'en') {
     var sa = window.navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
     var safeTop = probe.offsetHeight || 0, portrait = window.innerHeight > window.innerWidth;
     var h = window.innerHeight;
-    if (sa && portrait && safeTop > 0 && screen.height > h + 8) h = screen.height; // iOS hatası: görünüm durum çubuğu kadar kısa ölçülüyor
+    var gap = screen.height - h;
+    if (sa && portrait && gap > 8 && gap < 140) h = screen.height; // iOS hatası: görünüm durum çubuğu kadar kısa ölçülüyor
     de.style.setProperty('--appH', h + 'px');
     de.classList.toggle('pwa', !!sa && safeTop > 0);
   }
