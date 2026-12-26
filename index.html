@@ -6727,7 +6727,7 @@ function normalizeGame() {
   ensureWorldLeagues(game.world, game.week);
   if (!game.wk || !game.wk.done) game.wk = { done: {}, trains: 0, yoga: false, absent: {} };
   if (game.partnerId && !partnerObj()) game.partnerId = 'gf_std';
-  if (game.partnerOffer && game.partnerOffer.until < game.totalWeeks) game.partnerOffer = null;
+  if (game.partnerOffer && game.partnerOffer.until < game.totalWeeks) { if (game.partnerId) game.partnerRejected = (game.partnerRejected || []).concat(game.partnerOffer.id); game.partnerOffer = null; }
   ensureCoach();
 }
 function fastForwardWorld(week) {
@@ -7355,7 +7355,7 @@ function endWeek() {
   if (hasPerk('lider')) { game.morale = C100(game.morale + 0.5); game.managerRel = C100(game.managerRel + 0.3); }
   charityWeekly(); socialWeekly(); coachWeekly(wk);
   game.money += imageIncome();
-  if (game.partnerOffer && game.partnerOffer.until < game.totalWeeks) game.partnerOffer = null;
+  if (game.partnerOffer && game.partnerOffer.until < game.totalWeeks) { if (game.partnerId) game.partnerRejected = (game.partnerRejected || []).concat(game.partnerOffer.id); game.partnerOffer = null; }
   if (game.injuredWeeks > 0) { game.injuredWeeks--; if (!game.injuredWeeks && game.injury) { if (game.injury.t === 'kirik') game.healedKirik = true; addNews(`${game.name} sakatlığını atlattı ve takımla çalışmalara başladı.`); game.injury = null; } }
   game.money = Math.max(-50000, game.money);
   game.week++; game.totalWeeks++;
@@ -7920,6 +7920,7 @@ function partnerObj() { return LIFE_PARTNERS.find(p => p.id === game.partnerId) 
 function partnerCandidates() { return LIFE_PARTNERS.filter(p => game.fame >= p.minFame); }
 function partnerValue(p) { p = p || partnerObj(); if (!p) return 0; return Math.round(clamp(p.lvl * 11 + game.fame * 0.4 + (p.id === game.partnerId ? game.partnerRel * 0.08 : 0), 5, 100)); }
 function setPartner(p) {
+  game.partnerRejected = [];
   game.partnerId = p.id; game.partnerName = p.name; game.partnerRel = 58; game.partnerWeeks = 1; game.partnerLastAct = game.totalWeeks; game.partnerWarned = false;   game.energy = C100(game.energy - 8); game.morale = C100(game.morale + 8 + p.lvl * 2); game.fame = fameUp(p.lvl * 1.5);
   addNews(`MAGAZİN: ${game.name} ile ${p.role.toLowerCase()} ${p.name} aşk yaşıyor!`, p.lvl >= 4);
   addSocial('@sari_kart_tv', `${game.name} ve ${p.name} birlikte görüntülendi! ${p.icon}💖`, Math.floor(400 * p.lvl * (1 + game.fame / 15)));
@@ -7929,7 +7930,7 @@ function breakUp(quiet) {
   game.morale = C100(game.morale - 12 - p.lvl * 2);
   if (!quiet) addNews(`MAGAZİN: ${game.name} ile ${game.partnerName} yollarını ayırdı.`);
   if (!quiet) game.partnerNextOffer = game.totalWeeks + 6 + Math.floor(Math.random() * 5);
-  game.partnerId = null; game.partnerName = null; game.partnerRel = 0; game.partnerWeeks = 0;
+  game.partnerId = null; game.partnerName = null; game.partnerRel = 0; game.partnerWeeks = 0; game.partnerRejected = [];
 }
 function partnerWeekly() {
   const p = partnerObj(); if (!p) return;
@@ -8010,7 +8011,7 @@ function crowdSwell(k) { try { if (!crowdNode) return; crowdNode.master.gain.set
 function partnerOfferCheck() {
   if (game.partnerOffer || (game.partnerId && game.partnerRel >= 50)) return; // v43: ilişki 50'nin altındaysa yeni teklif gelebilir
   if (game.totalWeeks < (game.partnerNextOffer || 0)) return;
-  const cur = partnerObj(), top = partnerCandidates().filter(p => !cur || p.lvl > cur.lvl);
+  const cur = partnerObj(), rej = game.partnerRejected || [], top = partnerCandidates().filter(p => p.id !== game.partnerId && !rej.includes(p.id) && (!cur || p.lvl > cur.lvl)); // v59: reddettiğin kişi bu ilişki sürerken tekrar gelmez
   if (!top.length) return;
   const bl = Math.max(...top.map(p => p.lvl)), best = top.find(p => p.lvl === bl);
   const fresh = best.lvl > (game.partnerTopOffered || 0);
@@ -8026,6 +8027,7 @@ function partnerOfferAnswer(yes) {
   const o = game.partnerOffer; if (!o) return; game.partnerOffer = null;
   const p = LIFE_PARTNERS.find(x => x.id === o.id);
   if (yes && p) { if (game.partnerId) breakUp(true); setPartner(p); uiToast(`💖 ${p.name} ile çıkmaya başladın!`); playSFX('fanfare'); }
+  if (!yes && p) { game.partnerRejected = (game.partnerRejected || []).concat(p.id); }
   else if (p && game.partnerId) { game.partnerRel = C100(game.partnerRel + 8); uiToast(`${game.partnerName} sadakatini duydu: +8 ilişki`); }
   saveGame(); renderHub();
 }
@@ -9875,7 +9877,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v59 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v60 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
