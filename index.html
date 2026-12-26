@@ -1939,6 +1939,10 @@ html.sa, html.sa body { height: 100vh !important; }
 .sheet-wrap{z-index:60!important}
 .modal-ov{z-index:70!important}
 .sheet-body{padding-bottom:calc(16px + var(--safeB))!important}
+.mtr-btn{display:flex!important;flex-direction:column;align-items:center;gap:2px;padding:10px 12px!important;font-size:16px!important}
+.mtr-btn small{font-size:11px;font-weight:700;opacity:.8;letter-spacing:0}
+.mtr-btn.dis{opacity:.45}
+.hh-boot{flex:none;margin-left:3px;font-size:11px;letter-spacing:-.02em;font-weight:800;color:#bbf7d0;white-space:nowrap}
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -1986,6 +1990,7 @@ html.sa, html.sa body { height: 100vh !important; }
       </div>
       <div class="menu-btns">
         <button class="btn lx-btn" onclick="uiOpenSlots()">KARİYERE BAŞLA <svg viewBox="0 0 24 24" class="ic"><path d="M8 5l8 7-8 7" /></svg></button>
+        <button class="btn lx-ghost" onclick="startEndless('learn')">🎓 OYUNU ÖĞREN</button>
         <button class="btn lx-ghost" onclick="uiOpenSettings()">AYARLAR</button>
       </div>
     </div>
@@ -3843,7 +3848,7 @@ function tourMatchFor(tour, natId) {
 function allRanks(world) { const out = {}; Object.keys(LEAGUES).forEach(cid => out[cid] = computeStandings(world, cid).map(r => r.id)); return out; }
 
 // ==================== 2.5D MAÇ MOTORU (Three.js) ====================
-const PITCH_HALF_W = 54, PITCH_HALF_L = 80, TOUCH_X = 48, GOAL_Z = -75.625, GOAL_HALF_W = 6.1, GOAL_H = 3.6, BALL_R = 0.32, NET_D = 2.8;
+const PITCH_HALF_W = 54, PITCH_HALF_L = 80, TOUCH_X = 48, GOAL_Z = -75.625, GOAL_HALF_W = 6.5, GOAL_H = 3.85, BALL_R = 0.32, NET_D = 2.8;
 let NIGHT_SH = false;
 const U = 1.44; // 1 metre = 1.44 birim
 const STEP = 1 / 60;
@@ -4610,7 +4615,7 @@ function camFits(pos, look, up, pts) {
 function computeAimCam(snap) {
   // v20: dikey kamera — rakip kale hep ekranın üstünde; top, kale ve arkadaşlar kadraja sığan en yakın mesafe
   const sc = ms.sc, b = sc.ball, tg = aimTarget();
-  const lim = (sc.kind === 'corner' || sc.kind === 'throwin' || Math.abs(b.x) > 30) ? 0.04 : 0.22;
+  const lim = ['cross', 'fkcross', 'cutback'].includes(sc.kind) ? 0.6 : (sc.kind === 'corner' || sc.kind === 'throwin' || Math.abs(b.x) > 30) ? 0.04 : 0.22; // v62: ortada kamera çapraz döner, daha yakın çeker
   const ang = clamp(Math.atan2(tg.x - b.x, -(tg.z - b.z)), -lim, lim);
   const corner = sc.kind === 'corner'; // kornerde yatay kamera: kale çizgisi boyunca, saha içinden
   if (sc.kind === 'throwin' || corner) { // v25: taç/korner — kamera toptan arkadaşlara doğru bakar, hepsi büyük ve net görünür
@@ -4631,7 +4636,9 @@ function computeAimCam(snap) {
   let dx = corner ? -Math.sign(b.x || 1) : Math.sin(ang), dz = corner ? 0 : -Math.cos(ang), up = { x: dx, z: dz };
   const must = [{ x: b.x, z: b.z }, { x: -GOAL_HALF_W, z: GOAL_Z, y: GOAL_H }, { x: GOAL_HALF_W, z: GOAL_Z, y: GOAL_H }, { x: 0, z: GOAL_Z }];
   const mid0 = ['midpass', 'pass', 'counter'].includes(sc.kind) || b.z > -38;
-  const near = (sc.mates || []).filter(m => Math.hypot(m.x - b.x, m.z - b.z) < 62).map(m => ({ x: m.x, z: m.z, y: 1.8 })); // v25: tüm arkadaşlar kadrajda
+  // v62: şut pozisyonlarında kadraj top + kale; pasta sadece en yakın 2 arkadaş (kamera gereksiz uzaklaşmasın)
+  const shotKind = ['shoot', 'longshot', 'oneonone', 'chip', 'volley', 'rebound', 'freekick', 'penalty'].includes(sc.kind);
+  const near = shotKind ? [] : (sc.mates || []).map(m => ({ m, d: Math.hypot(m.x - b.x, m.z - b.z) })).filter(o => o.d < 48).sort((p, q) => p.d - q.d).slice(0, 2).map(o => ({ x: o.m.x, z: o.m.z, y: 1.8 }));
   if (mid0) { must.length = 1; must.push({ x: b.x, z: b.z - 14 }); } // orta sahada kale şart değil: yakın arkadaşlar ve top
   const nice = must.concat(near);
   const mid = ['midpass', 'pass', 'counter'].includes(sc.kind) || b.z > -38;
@@ -4658,7 +4665,7 @@ function computeAimCam(snap) {
     let vx = cx - b.x, vz = cz - b.z; const L = Math.hypot(vx, vz) || 1; vx = vx / L + dx * 0.6; vz = vz / L + dz * 0.6; const L2 = Math.hypot(vx, vz) || 1;
     const ox = dx, oz = dz; dx = vx / L2; dz = vz / L2; up = { x: dx, z: dz }; const r = tryFit(nice, 110); if (!r) { dx = ox; dz = oz; up = { x: dx, z: dz }; } return r; };
   const f = (mid0 ? (tryFit(nice, 110) || fitRot() || midFix()) : (tryFit(nice) || tryFit(nice, 130) || fitRot())) || tryFit(must) || (() => { const H = 70, D = H * 0.62; return { pos: new THREE.Vector3(b.x - dx * D, H, b.z - dz * D), look: new THREE.Vector3(b.x, 0, b.z), D, H }; })();
-  { const k = mid0 ? 1.12 : 1.14; f.pos.sub(f.look).multiplyScalar(k).add(f.look); f.H *= k; f.D *= k; } // biraz daha uzaktan
+  { const k = mid0 ? 1.06 : 1.05; f.pos.sub(f.look).multiplyScalar(k).add(f.look); f.H *= k; f.D *= k; } // hafif pay
   ms.cam = { pos: f.pos, look: f.look, up, D: f.D, H: f.H };
   if (snap) { ENG.camPos.copy(ms.cam.pos); ENG.camLook.copy(ms.cam.look); }
 }
@@ -4894,6 +4901,7 @@ function launchParams(dirX, dirZ, power, spinX, spinY, noisy) {
   { // v34: şut gücü yeteneği — uzaktan şutlarda top kaleye çok daha rahat gider
     const dist = Math.hypot(ms.sc.sx || 0, (ms.sc.sz || GOAL_Z) - GOAL_Z) / U, lr = clamp((dist - 15) / 15, 0, 1);
     if (k.shot && !k.style) { speed *= 1 + lr * (pw - 60) * 0.0055; if (vy > 0) vy *= 1 - lr * clamp((pw - 60) * 0.004, -0.1, 0.14); }
+    if (k.shot && !k.style && ms.sc.kind !== 'freekick') speed *= 1 + lr * LONG_SP; // v61: uzak şut daha sert
   }
   if (ms.timingQ != null) speed *= 0.86 + ms.timingQ * 0.2;
   // v39: falso yeteneği + krampon → topa kenardan vurdukça çok daha fazla döner
@@ -4901,6 +4909,22 @@ function launchParams(dirX, dirZ, power, spinX, spinY, noisy) {
   const curve = k.style ? 0 : -sEdge * 0.0092 * clamp(0.55 + (cv - 50) * 0.016, 0.5, 1.45) * (1 + (boot.curveBonus || 0) * 0.008) * (hasPerk('falso') ? 1.15 : 1);
   if (k.shot && !k.style) speed *= 1 + (boot.powerBonus || 0) * 0.003;
   if (hasPerk('uzak') && Math.hypot(ms.sc.sx, ms.sc.sz - GOAL_Z) / U > 22 && k.shot) speed *= 1.06;
+  // v62: profesyonel şut yüksekliği — topun neresine vurduğun, kale çizgisindeki yüksekliği belirler (mesafeden bağımsız, tutarlı)
+  if (k.shot && !k.style && dz < -0.05 && !['freekick', 'penalty', 'corner', 'cross', 'fkcross', 'pass', 'midpass', 'cutback', 'counter', 'throwin'].includes(ms.sc.kind)) {
+    const b0 = ms.ball, pathL = (b0.z - GOAL_Z) / -dz, xg = b0.x + dx * pathL;
+    const dr = ms.weather && ms.weather.rain ? 0.9938 : ms.weather && ms.weather.snow ? 0.992 : 0.9955, q = 1 - pathL * (1 - dr) / speed;
+    if (Math.abs(xg) < GOAL_HALF_W + 9 && q > 0.05) {
+      const n = Math.log(q) / Math.log(dr); // kaleye varış adımı
+      const sy = clamp(spinY || 0, -1, 1);
+      let h = sy <= -0.2 ? 0.34 + (sy + 0.2) * 0.05 : 0.34 + (sy + 0.2) * SHOT_HK; // 0: ~1.0  0.3: ~2.1  0.6: ~3.2  0.8: üst direk
+      h += Math.max(0, p - 0.85) * 1.6; // fazla sert vurunca top yükselir
+      if (noisy) { const tc = statOf('tech', 55); h += randn() * (0.12 + p * p * 0.5) * clamp(1.25 - (tc - 50) / 90, 0.6, 1.3) * (ms.timingQ != null ? 1.6 - ms.timingQ * 0.8 : 1); }
+      h = Math.max(BALL_R + 0.02, h);
+      const y0 = Math.max(BALL_R, b0.y), g = 0.022;
+      vy = (h - y0 + g * n * (n - 1) / 2) / n;
+      if (vy < 0.01) vy = 0.01;
+    }
+  }
   return { vx: dx * speed, vz: dz * speed, vy, curve };
 }
 function physStep(b, wind, fric) {
@@ -5125,8 +5149,10 @@ function step() {
         // v25: top yaklaştıkça yörüngeyi takip et (falso dahil), erken atlama yok
         const tt = b.vz < -0.01 ? (b.z - kp.z) / -b.vz : 99;
         if (tt > 6) { const pc = predictCross(b, kp.z); if (pc.ok) { let e2 = kp.err || 0; if (Math.sign(pc.x + e2 - kp.x) !== Math.sign(pc.x - kp.x)) e2 = 0; kp.targetX = clamp(pc.x + e2, -GOAL_HALF_W - 0.4, GOAL_HALF_W + 0.4); kp.targetY = pc.y; } }
-        const d = kp.targetX - kp.x; kp.x += Math.sign(d) * Math.min(Math.abs(d), kp.speed);
-        const need = Math.abs(kp.targetX - kp.x), canStep = kp.speed * Math.max(0, tt) * 0.85;
+        // v61: uzak şutlarda kaleci topu geç okur — yan adımı yavaşlar (uzaktan gol artık mümkün)
+        const lsd = ms.sc && b.by === 'user' ? Math.hypot(ms.sc.sx, ms.sc.sz - GOAL_Z) / U : 0, kspd = kp.speed * (lsd > 11 ? clamp(1 - (lsd - 11) * LONG_K, 0.4, 1) : 1);
+        const d = kp.targetX - kp.x; kp.x += Math.sign(d) * Math.min(Math.abs(d), kspd);
+        const need = Math.abs(kp.targetX - kp.x), canStep = kspd * Math.max(0, tt) * 0.85;
         if (kp.down <= 0 && need > 0.6 && ((tt < 15 && need > canStep + 0.3) || tt < 7)) startDive(Math.sign(kp.targetX - kp.x), kp.targetY > 2.1);
       }
     }
@@ -5141,7 +5167,7 @@ function step() {
     const tm = kt === 'cizgi' ? (sd < 14 ? 0.9 : 1.08) : kt === 'cikis' ? (sd > 22 ? 0.88 : 1.04) : kt === 'dev' ? (b.y < 1.2 ? 0.9 : 1.05) : 1;
     const kq = (0.88 + kp.quality * 0.32) * tm;
     // v24: kurtarış görsel gövdeye göre — top kalecinin vücut/kol çizgisine gerçekten değmeli
-    const tall = kt === 'dev' ? 1.12 : 1, marg = (0.42 + kp.quality * 0.22) * tm * (b.by === 'user' && sd > 18 ? 1 - clamp((sp - 0.8) * 0.45, 0, 0.14) : 1); // v34: sert uzak şut kaleciyi zorlar
+    const tall = (kt === 'dev' ? 1.12 : 1) * (b.by === 'user' && sd > 10 ? clamp(1 - (sd - 10) * ARM_K, 0.78, 1) : 1), /* v61: uzak şutta köşeler daha açık */ marg = (0.42 + kp.quality * (b.by === 'user' && sd > 10 ? clamp(1 - (sd - 10) * QL_K, 0.4, 1) : 1) * 0.22) * tm * (b.by === 'user' && sd > 18 ? 1 - clamp((sp - 0.8) * 0.45, 0, 0.14) : 1); // v34: sert uzak şut kaleciyi zorlar
     let fx, fy, hx, hy;
     if (kp.dive) { const f = Math.min(1, kp.dive.t / 0.25), rot = 1.35 * f; fx = kp.x; fy = kp.y; hx = kp.x + kp.dive.dir * Math.sin(rot) * 2.55 * tall; hy = kp.y + Math.cos(rot) * 2.55 * tall; }
     else if (kp.down > 0) { const sd2 = kp.x > 0 ? -1 : 1; fx = kp.x; fy = 0.3; hx = kp.x + sd2 * 2.2; hy = 0.5; }
@@ -5202,9 +5228,11 @@ function boardCollide(b) {
   };
   hit('x', BX, SX); hit('z', BZ, SZ);
 }
+var QL_K = 0, ARM_K = 0, DIVE_K = 0, LONG_K = 0, LONG_SP = 0.12, SHOT_HK = 3.6;
 function startDive(dir, high, guess) { const kp = ms.keeper; if (kp.dive || !dir) return;
   if (!guess && ms.ball && ms.ball.inFlight) { const pc = predictCross(ms.ball, kp.z); if (pc.ok) { const dx = pc.x - kp.x; if (Math.abs(dx) < 0.45) return; if (Math.sign(dx) !== dir) dir = Math.sign(dx); } } // v43: kaleci asla topun ters yönüne atlamaz
-  kp.dive = { t: 0, dir, v: 0.25 + kp.quality * 0.08, high: !!high }; }
+  const usr = ms.ball && ms.ball.by === 'user' && !guess && ms.sc, ld = usr ? Math.hypot(ms.sc.sx, ms.sc.sz - GOAL_Z) / U : 0;
+  kp.dive = { t: 0, dir, v: (0.25 + kp.quality * (ld > 10 ? clamp(1 - (ld - 10) * QL_K, 0.4, 1) : 1) * 0.08) * (ld > 10 ? clamp(1 - (ld - 10) * DIVE_K, 0.6, 1) : 1), high: !!high }; } // v61: uzak şutta kaleci daha kısa uçar
 // ==================== v23: FİZİKLİ FİLE (Verlet kumaş) ====================
 function makeCloth(nu, nv, posFn, pinFn) {
   const P = [];
@@ -5634,6 +5662,7 @@ function startLiveMatch(ev, kits, weather) {
 function matchAdvance() {
   if (!ms) return;
   if (ms.bonusChance) ms.bonusChance = false; else ms.chanceIndex++;
+  if (ms.endless) return endlessAdvance(); // v62: sınırsız antrenman
   if (ms.type === 'trial' || ms.type === 'drill' || ms.type === 'jubilee') {
     if (ms.chanceIndex >= ms.chancesTotal) { engineStop(); crowdAmbience(false); if (ms.type === 'jubilee') { const g = ms.results.filter(Boolean).length; ms = null; return uiJubilee(g); } return ms.type === 'trial' ? uiTrialResult(ms.results.filter(Boolean).length) : careerFinishDrill(ms.drill, ms.results.filter(Boolean).length); }
     nextListChance(ms.list[ms.chanceIndex]);
@@ -6716,6 +6745,7 @@ function baseGame() {
 }
 function newSeasonStats() { return { apps: 0, goals: 0, assists: 0, ratingSum: 0, motm: 0, lg: { g: 0, a: 0, apps: 0 }, cup: { g: 0, a: 0, apps: 0 }, euro: { g: 0, a: 0, apps: 0 }, intl: { g: 0, a: 0, apps: 0 }, tour: { g: 0, a: 0, apps: 0 } }; }
 function normalizeGame() {
+  if (game.lastTrainWeek == null) game.lastTrainWeek = game.totalWeeks || 0; // v62
   if (game && game.signOvr == null) { game.signOvr = getOverallRating(); game.signSeason = game.season; }
   const b = baseGame();
   Object.keys(b).forEach(k => { if (game[k] === undefined || game[k] === null && b[k] !== null) game[k] = b[k]; });
@@ -6769,6 +6799,8 @@ function importSave(str, slot) {
 
 // ==================== TEMEL ERİŞİMCİLER ====================
 function getOverallRating() { return game ? ovrOf(game) : 60; }
+// v62: kramponun overall'a katkısı (kramponsuz overall ile fark)
+function bootOvrBonus() { if (!game) return 0; const raw = k => Math.min(99, game[k] || (k === 'freekick' ? 53 : k === 'penalty' ? 54 : 55)); const base = Math.round((raw('pace') + raw('power') + raw('tech') + raw('pass')) * 0.2 + (raw('freekick') + raw('penalty')) * 0.1); return Math.max(0, ovrOf(game) - base); }
 function canTakeSetPieces() { return game && game.squadTier >= 2 && (effStat(game, 'freekick') >= 66 || effStat(game, 'power') >= 68); }
 function canTakePenalties() { return game && game.squadTier >= 2 && game.penalty >= 66; }
 function myClub() { return game ? CLUB[game.clubId].club : LEAGUES.tr.clubs[0]; }
@@ -7494,7 +7526,7 @@ function careerFinishDrill(type, hits) {
   const key = type === 'pass' || type === 'corner' ? 'pass' : type === 'tech' ? 'freekick' : type === 'pen' ? 'penalty' : type === 'drb' || type === 'oneone' ? 'pace' : type === 'header' ? 'tech' : 'power';
   const g = (0.15 + hits * 0.13) * (type === 'tech' ? 1.3 : 1) * Math.pow(0.75, game.wk.trains) * ageGrowMul() * statDim(game[key]);
   const e0 = game.energy;
-  game.energy = Math.max(5, game.energy - 16); game[key] = Math.min(99, game[key] + g); game.wk.trains++;
+  game.energy = Math.max(5, game.energy - 16); game[key] = Math.min(99, game[key] + g); game.wk.trains++; game.lastTrainWeek = game.totalWeeks;
   if (type === 'tech' || type === 'drb' || type === 'corner' || type === 'oneone') game.tech = Math.min(99, game.tech + g * (type === 'drb' ? 0.6 : type === 'corner' ? 0.8 : type === 'oneone' ? 0.5 : 0.4));
   if (type === 'header' || type === 'oneone') game.power = Math.min(99, game.power + g * 0.5);
   if (type === 'tech') game.power = Math.min(99, game.power + g * 0.7); // v45: frikik = falso + şut
@@ -7503,7 +7535,7 @@ function careerFinishDrill(type, hits) {
   checkSquadTier(); saveGame(); ms = null;
   enterHub(); if (typeof uiEnergyAnim === 'function') uiEnergyAnim(e0, game.energy); uiToast(`İdman bitti: ${hits}/3 başarılı • ${type === 'tech' ? 'Falso + Şut' : STAT_NAMES[key]} gelişti • Hocayla ilişki +${mr}`);
 }
-function yoga() { if (game.wk.yoga) return uiToast('Bu hafta yogayı zaten yaptın.'); game.wk.yoga = true; game.energy = C100(game.energy + 14); saveGame(); renderHub(); uiToast('Yoga ve sağlıklı beslenme: +14 Enerji'); }
+function yoga() { if (game.wk.yoga) return uiToast('Bu hafta rejenerasyonu zaten yaptın.'); game.wk.yoga = true; game.energy = C100(game.energy + 14); saveGame(); renderHub(); uiToast('Rejenerasyon: buz banyosu ve hafif koşu: +14 Enerji'); }
 function spa() { const c = Math.round(650 * (1 + game.squadTier * 0.5)); if (game.money < c) return uiToast(`${fmt(c)} gerekli!`); game.money -= c; game.energy = C100(game.energy + 40); game.morale = C100(game.morale + 6); if (game.injuredWeeks > 1 && Math.random() < 0.4) { game.injuredWeeks--; uiToast('Fizyoterapi sakatlık süreni 1 hafta kısalttı!'); } saveGame(); renderHub(); }
 function spaCost() { return Math.round(650 * (1 + game.squadTier * 0.5)); }
 
@@ -8536,6 +8568,62 @@ document.addEventListener('visibilitychange', () => { try { if (document.hidden 
 addEventListener('pagehide', () => { try { if (game && !ms) saveGame(); } catch (e) {} });
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
+// ==================== v62: MAÇ ANTRENMANI + OYUNU ÖĞREN (sınırsız pozisyon) ====================
+const LEARN_KINDS = ['shoot', 'longshot', 'oneonone', 'chip', 'volley', 'freekick', 'penalty'];
+function endlessPool(learn) {
+  return SCENARIOS.filter(s => !s.dyn && s.id !== 'defend' && s.kind !== 'throwin' && (learn ? LEARN_KINDS.includes(s.kind) : true)).map(s => s.id);
+}
+function startEndless(mode) {
+  const learn = mode === 'learn';
+  if (!learn) {
+    if (!game) return;
+    if (game.injuredWeeks > 0) return uiToast('Sakatken antrenman yapamazsın!');
+    if (game.energy < 3) return uiToast('Enerjin yetersiz! (her pozisyon 3 enerji)');
+  }
+  try { uiCloseSheet(); } catch (e) {}
+  const home = learn ? { name: 'Sen', short: 'SEN', bg: '#16a34a', text: '#ffffff', rep: 72, kitless: true } : myClub();
+  const op = { name: learn ? 'Rakip' : 'İdman', short: learn ? 'RKP' : 'İDM', bg: '#475569', text: '#f8fafc', rep: 72, kitless: true };
+  const pool = endlessPool(learn), first = pool[Math.floor(Math.random() * pool.length)];
+  ms = newMatchState({ type: 'drill', drill: mode, home, away: op, userIsHome: true, chancesTotal: 1e9, list: [first], results: [], myKit: 'home', oppKit: 'home', compName: learn ? 'Oyunu Öğren' : 'Maç Antrenmanı' });
+  Object.assign(ms, { endless: mode, pool, missRow: 0, lastLen: 0, posN: 1 });
+  ms.crowdDens = 0;
+  if (!learn) { game.energy = Math.max(0, game.energy - 3); }
+  enterMatchScreen(); setWeather(WEATHER_TYPES[0]); try { crowdAmbience(false); } catch (e) {}
+  if (learn) uiInfoCard('🎓 OYUNU ÖĞREN', `<p>Burada sadece <b>şut pozisyonları</b> var. İstediğin kadar dene, kariyerin etkilenmez.</p><p><b>Şut:</b> parmağını toptan kaleye doğru kaydır. Uzun kaydırırsan sert vurursun.</p><p><b>Falso topu:</b> topun <b>ortasına</b> dokunursan yerden sert, <b>altına</b> dokundukça top yükselir. Çok alta dokunursan üstten gider. Yanına dokunursan falso alır.</p><p class="small dim">Çıkmak için sağ üstteki duraklat tuşuna bas.</p>`, 'BAŞLA', () => runListChance(first));
+  else uiInfoCard('⚽ MAÇ ANTRENMANI', `<p>Maçtaki gibi <b>karışık pozisyonlar</b> gelir: şut, pas, orta, frikik, penaltı…</p><p>İstediğin kadar oynayabilirsin. <b>Her pozisyon 3 enerji</b> harcar. <b>Üst üste 5 pozisyon kaçırırsan</b> antrenman biter.</p><p class="small dim">Başarılı her pozisyon ilgili yeteneğini biraz geliştirir.</p>`, 'BAŞLA', () => runListChance(first));
+}
+function endlessAdvance() {
+  const n = ms.results.length;
+  if (n > ms.lastLen) { const ok = ms.results[n - 1]; ms.lastLen = n; ms.missRow = ok ? 0 : ms.missRow + 1;
+    const g = ms.results.filter(Boolean).length;
+    if (ms.endless === 'mtrain') uiToast(ok ? `✅ ${g} başarılı • Enerji ${Math.round(game.energy)}` : `❌ Üst üste ${ms.missRow}/5 kaçırma`);
+  }
+  if (ms.endless === 'mtrain') {
+    if (ms.missRow >= 5) return finishEndless('miss');
+    if (game.energy < 3) return finishEndless('energy');
+    game.energy = Math.max(0, game.energy - 3);
+  }
+  const id = ms.pool[Math.floor(Math.random() * ms.pool.length)];
+  ms.list[ms.chanceIndex] = id; ms.posN++;
+  runListChance(id); uiHud();
+}
+function finishEndless(reason) {
+  const m = ms; if (!m) return;
+  engineStop(); try { crowdAmbience(false); } catch (e) {} try { abandonMatch(); } catch (e) {}
+  const g = m.results.filter(Boolean).length, n = m.results.length;
+  if (m.endless === 'learn') { ms = null; showScreen('s-menu'); return uiInfoCard('🎓 ANTRENMAN BİTTİ', `<p style="font-size:18px"><b>${g}</b> gol / <b>${n}</b> şut</p><p class="small dim">Hazır hissedince kariyerine başla!</p>`, 'TAMAM', () => {}); }
+  // kariyer: başarılı pozisyonlar yetenekleri biraz geliştirir
+  const okIds = m.results.map((r, i) => r ? m.list[i] : null).filter(Boolean), gain = {};
+  okIds.forEach(id => { const s = SCENARIOS.find(x => x.id === id) || {}; const k = s.kind === 'freekick' ? 'freekick' : s.kind === 'penalty' ? 'penalty' : ['pass', 'midpass', 'cross', 'fkcross', 'cutback', 'counter', 'corner'].includes(s.kind) ? 'pass' : s.kind === 'header' ? 'tech' : Math.random() < 0.5 ? 'power' : 'tech'; gain[k] = (gain[k] || 0) + 1; });
+  const txt = [];
+  Object.keys(gain).forEach(k => { const v = gain[k] * 0.06 * ageGrowMul() * statDim(game[k]); game[k] = Math.min(99, game[k] + v); if (v >= 0.05) txt.push(`${STAT_NAMES[k] || k} +${v.toFixed(1)}`); });
+  game.squadPoints += g; game.managerRel = C100(game.managerRel + Math.min(4, Math.floor(g / 3)));
+  game.lastTrainWeek = game.totalWeeks; game.trainRemind = false;
+  checkSquadTier(); saveGame(); ms = null; enterHub();
+  const why = reason === 'miss' ? 'Üst üste 5 pozisyon kaçırdın.' : reason === 'energy' ? 'Enerjin bitti.' : 'Antrenmandan çıktın.';
+  uiInfoCard('⚽ MAÇ ANTRENMANI BİTTİ', `<p>${why}</p><p style="font-size:18px"><b>${g}</b> başarılı / <b>${n}</b> pozisyon</p>${txt.length ? `<p>📈 ${txt.join(' • ')}</p>` : '<p class="small dim">Gelişim için daha fazla başarılı pozisyon lazım.</p>'}`, 'TAMAM', () => {});
+}
+
 // ==================== v19: SORU-CEVAP BANKASI ====================
 // Her sorunun kendine ait, soruyla uyumlu cevapları var. Biçim: 'Metin|efekt|etiket'
 // Efekt anahtarları: fans, fame, managerRel, relBoard, relFriends, morale, relFamily, relAgent
@@ -9165,7 +9253,7 @@ const GUIDE_STEPS = [
   { tab: 'home', sel: null, t: 'Dream of Football\'a hoş geldin! ⚽', d: 'Kısa bir turla menüleri tanıtalım. İstediğin an sağ üstteki "Rehberi atla" ile geçebilirsin.' },
   { tab: 'home', sel: '.money-pill', t: '💰 Kasan ve takvim', d: 'Altın bakiyen, sezon ve hafta burada. Maaşın her hafta yatar; vergi ve giderler düşülür.' },
   { tab: 'home', sel: '.next-card', t: '🏟️ Sıradaki maç', d: 'Haftanın maçı burada. MAÇA ÇIK dersen sahaya çıkarsın: pozisyonlarda şut çeker, pas verir, çalım atarsın. İstersen maçı simüle edebilirsin.' },
-  { tab: 'home', sel: '.en-big', t: '🔋 Enerji', d: 'Maçlar ve idmanlar enerji harcar. 20\'nin altında kadroya alınmazsın. İçecek, yoga ve spa enerjiyi doldurur.' },
+  { tab: 'home', sel: '.en-big', t: '🔋 Enerji', d: 'Maçlar ve idmanlar enerji harcar. 20\'nin altında kadroya alınmazsın. İçecek, rejenerasyon ve spa enerjiyi doldurur.' },
   { tab: 'home', sel: '.submenu', t: '🏠 Merkez', d: 'Özet, yönetim hedefleri, puan durumu ve haberler bu sekmede.' },
   { tab: 'leagues', sel: '#hubNav button[data-tab="leagues"]', t: '🏆 Ligler', d: 'Ligin, fikstürün, kupa, Avrupa ve milli takım tabloları. Her yaz sırayla Avrupa Şampiyonası ve Dünya Kupası oynanır.' },
   { tab: 'dev', sel: '#hubNav button[data-tab="dev"]', t: '📈 Gelişim', d: 'İdman yaparak özelliklerini geliştir. İdman enerji harcar ama hocanı memnun eder. Şut, pas, frikik, çalım ve penaltı idmanları var.' },
@@ -9312,7 +9400,9 @@ function paparazziCasino(withWho) {
   game.managerRel = C100(game.managerRel - 15); game.relBoard = C100(game.relBoard - 15); game.fans = C100(game.fans - 5);
   const who = withWho ? ` ${withWho} ile birlikte` : '';
   addNews(`📸 PAPARAZZİ: ${game.name}${who} kumarhanede görüntülendi! Hoca ve yönetim çok öfkeli. (Hoca -15, Yönetim -15)`, true);
-  setTimeout(() => uiNewspaper(`${game.name} kumar masasında!`, 'PAPARAZZİ', `Gece yarısı bir kumarhanede${who} objektiflere yakalanan ${game.name}, masalarda saatlerce oynadı. Kulüp yönetimi açıklama isterken teknik direktörün "Bunu hiç yakıştıramadım" dediği öğrenildi. (Hoca -15, Yönetim -15, Taraftar -5)`, () => { if (!$('s-casino').classList.contains('active')) renderHub(); }), 400);
+  const paper = () => uiNewspaper(`${game.name} kumar masasında!`, 'PAPARAZZİ', `Gece yarısı bir kumarhanede${who} objektiflere yakalanan ${game.name}, masalarda saatlerce oynadı. Kulüp yönetimi açıklama isterken teknik direktörün "Bunu hiç yakıştıramadım" dediği öğrenildi. (Hoca -15, Yönetim -15, Taraftar -5)`, () => renderHub());
+  if ($('s-casino').classList.contains('active')) { CAS.pendingPaper = paper; uiToast('📸 Bir yerde flaş patladı...'); } // v62: gazete kumarhaneden çıkınca karşına çıkar
+  else setTimeout(paper, 400);
 }
 
 // ---------- sesler ----------
@@ -9338,7 +9428,7 @@ function openCasino() {
   if (game.phase === 'tournament') return uiToast('Turnuva sırasında kumarhane kapalı.');
   showScreen('s-casino'); CAS.busy = false; renderCasino(); playSFX('click');
 }
-function closeCasino() { if (CAS.busy) return; showScreen('s-hub'); renderHub(); }
+function closeCasino() { if (CAS.busy) return; showScreen('s-hub'); renderHub(); if (CAS.pendingPaper) { const f = CAS.pendingPaper; CAS.pendingPaper = null; setTimeout(f, 350); } }
 function casMoney() { const e = document.getElementById('casMoney'); if (e && game) e.textContent = fmt(game.money); casChips(); }
 function casGame(g) { if (CAS.busy) return; if (CAS.game === 'bj' && BJ.phase === 'player') return uiToast('Önce eldeki oyunu bitir.'); CAS.game = g; renderCasino(); casSnd('chip'); }
 function casBet(v) { if (CAS.busy || (CAS.game === 'bj' && BJ.phase === 'player')) return; CAS.bet = v; casChips(); casSnd('chip'); const t = document.getElementById('bjBetAmt'); if (t) t.textContent = fmt(v); }
@@ -9877,7 +9967,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v60 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v63 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -10041,7 +10131,7 @@ function renderHub() {
     let eu = ''; try { const ev = game.phase === 'season' ? nextEvent() : null; if (ev && ev.comp === 'euro') eu = ev.eu || ''; } catch (e) {}
     ['ucl', 'uel', 'uecl'].forEach(k => $('s-hub').classList.toggle('eu-' + k, eu === k)); }
   const c = myClub(), nat = myNation(), tier = SQUAD_TIERS[game.squadTier];
-  $('hubHead').innerHTML = `<div class="hh-row">${crestHTML(c)}<div class="grow" style="min-width:0"><div class="hh-name" style="display:flex;align-items:center;min-width:0"><span class="ellip">${esc(game.name)}</span><span class="hh-ovr" style="flex:none">${getOverallRating()}</span></div>
+  $('hubHead').innerHTML = `<div class="hh-row">${crestHTML(c)}<div class="grow" style="min-width:0"><div class="hh-name" style="display:flex;align-items:center;min-width:0"><span class="ellip">${esc(game.name)}</span><span class="hh-ovr" style="flex:none">${getOverallRating()}</span>${bootOvrBonus() > 0 ? `<span class="hh-boot">(+${bootOvrBonus()})👟</span>` : ''}</div>
     <div class="hh-sub ellip">${esc(c.name)} • ${game.age} yaş</div></div>
     <div class="money-pill"><div class="m">${fmt(game.money)}</div><div class="w">${game.phase === 'tournament' ? esc(game.tour.name) : `S${game.season} • H${Math.min(game.week, SEASON_WEEKS)}/${SEASON_WEEKS}`}</div></div>
     <button class="icon-btn info-btn ${SETTINGS.infoSeen ? '' : 'pulse'}" onclick="SETTINGS.infoSeen=true;try{saveSettings()}catch(e){};uiPageInfo()" style="margin-left:4px" aria-label="Bilgi">ℹ️</button>
@@ -10135,6 +10225,8 @@ function partnerOfferHTML() {
 }
 function alertsHTML() {
   const a = [partnerOfferHTML()];
+  { const wk = game.totalWeeks - (game.lastTrainWeek || 0); // v62: 4 hafta idmansızlık hatırlatması
+    if (wk >= 4 && game.phase === 'season' && !game.injuredWeeks) a.push(`<div class="alert amber" style="flex-wrap:wrap"><span class="ai">🏋️</span><span class="grow"><b>${wk} haftadır idman yapmadın!</b> Hoca durumu fark etti, yeteneklerin gelişmiyor.</span><button class="btn btn-gold btn-sm" onclick="goTo('dev','dev','train')">İdmana git</button></div>`); }
   const inj = injuryInfo();
   if (inj) a.push(`<div class="alert red" style="flex-wrap:wrap"><span class="ai">${inj.icon}</span><span class="grow"><b>${inj.name}</b>${inj.re ? ' (nüks)' : ''} • Kalan: <b>${game.injuredWeeks} hafta</b>${inj.doc ? ' • 👨‍⚕️ özel doktor' : ''}</span><div class="row gap4">${inj.doc ? '' : `<button class="btn btn-gold btn-sm" onclick="hireDoctor()">👨‍⚕️ Doktor ${fmt(doctorCost())}</button>`}<button class="btn btn-ghost btn-sm" onclick="earlyReturn()">⚠️ Erken dön</button></div></div>`);
   if (game.reinj > 0 && !inj) a.push(`<div class="alert amber"><span class="ai">🩹</span><span>Erken döndün: ${game.reinj} maç boyunca nüks riski yüksek!</span></div>`);
@@ -10423,9 +10515,9 @@ function tabDev() {
       ${drill('drb', '🪄', 'Çalım', 'Hız + teknik')}
       ${drill('pen', '🥅', 'Penaltı', 'Penaltı')}
       ${drill('corner', '🚩', 'Korner', 'Pas + teknik')}
-      </div></div>
+      </div><button class="btn btn-gold w100 mt8 mtr-btn ${game.energy < 3 || game.injuredWeeks > 0 ? 'dis' : ''}" onclick="startEndless('mtrain')">⚽ MAÇ ANTRENMANI<small>Sınırsız • pozisyon başı 3 enerji • 5 kaçırmada biter</small></button></div>
     <div class="card"><div class="card-t">DİNLENME</div><div class="tile-grid">
-      <button class="tile" onclick="yoga()" ${game.wk.yoga ? 'style="opacity:.45"' : ''}><span class="ti">🧘‍♂️</span><span class="tt">Yoga</span><span class="td">${game.wk.yoga ? 'Bu hafta yapıldı' : '+14 enerji • ücretsiz'}</span></button>
+      <button class="tile" onclick="yoga()" ${game.wk.yoga ? 'style="opacity:.45"' : ''}><span class="ti">🧊</span><span class="tt">Rejenerasyon</span><span class="td">${game.wk.yoga ? 'Bu hafta yapıldı' : '+14 enerji • ücretsiz'}</span></button>
       <button class="tile" onclick="spa()"><span class="ti">💆‍♂️</span><span class="tt">Spa & Fizyo</span><span class="td">+40 enerji • ${fmt(spaCost())}</span></button></div></div>
     <div class="card"><div class="card-t">İSTATİSTİKLER<span class="r" style="cursor:pointer" onclick="uiOpenStats()">📊 Detaylı ›</span></div><button class="btn btn-primary btn-sm w100 mb8" onclick="uiOpenStats()">📊 Grafikler, en iyi maçlar ve gol haritası</button><div class="line-list">
       <div><span>Bu sezon (Lig / Kupa / Avrupa)</span><span>${s.lg.g}G ${s.lg.a}A • ${s.cup.g}G ${s.cup.a}A • ${s.euro.g}G ${s.euro.a}A</span></div>
@@ -10619,6 +10711,7 @@ function uiHud() {
   $('hbAwayName').textContent = A.short && A.name.length > 11 ? A.short : A.name; $('hbAwayFlag').textContent = foreignFlag(A);
   $('hbScore').textContent = `${ms.homeScore} - ${ms.awayScore}`;
   $('hbMin').textContent = ms.type === 'match' ? `${ms.minute}'` : `${Math.min(ms.chanceIndex + 1, ms.chancesTotal)}/${ms.chancesTotal}`;
+  $('hbMin').style.display = ms.endless ? 'none' : ''; // v63: sınırsız antrenmanda sayaç gizli
   $('hbComp').textContent = ms.compName || '';
   $('hbChance').textContent = ms.type === 'match' ? (ms.sentOff ? (ms.sentOff === 'red' ? '🟥 Oyundan atıldın' : ms.sentOff === 'inj' ? '🤕 Oyun dışı' : '🔋 Oyundan alındın') : ms.subMin && ms.minute < ms.subMin ? '🪑 Yedek kulübesi' : `🔋 Enerji ${Math.round(ms.energy != null ? ms.energy : game.energy)}`) : '';
   $('hbWeather').textContent = ms.weather ? `${ms.weather.icon} ${ms.weather.label}${ms.wind && ms.wind.kmh >= 4 ? ' • 💨' + ms.wind.kmh : ''}` : '';
@@ -10806,6 +10899,7 @@ function uiPause(show) {
   if (show) { engineStop(); pausedEngine = true; } else if (pausedEngine) { pausedEngine = false; if (ms && ms.mode !== 'done') engineStart(); }
 }
 function uiQuitMatch() {
+  if (ms && ms.endless) { $('pauseOv').classList.add('hidden'); return finishEndless('quit'); }
   const t = ms && ms.type;
   $('pauseOv').classList.add('hidden'); abandonMatch();
   if (t === 'trial') showScreen('s-create'); else if (t === 'jubilee') uiJubilee(0); else enterHub();
@@ -10818,7 +10912,7 @@ function sumEnergyHTML(res) { // v23: maç sonu enerji ve toparlanma tahmini
   if (!game || (res.ev && res.ev.key === 'camp')) return '';
   const end = Math.round(res.played ? (res.endEnergy != null ? Math.max(5, res.endEnergy) : Math.max(5, game.energy - 18 * ((EFFORTS[game.effortPref] || EFFORTS.normal).drain * 0.6 + 0.4))) : C100(game.energy + 6));
   const reg = weeklyRegen(), next = Math.min(100, end + reg), col = v => v < 20 ? '#f43f5e' : v < 40 ? '#f59e0b' : '#a3e635';
-  const note = next < 20 ? '⚠️ Böyle giderse sıradaki maçta kadroya alınmayacaksın! Dinlen.' : next < 40 ? '⚠️ Sıradaki maça yedek başlarsın. Yoga/spa ile toparlan.' : '✅ Sıradaki maça hazır olacaksın.';
+  const note = next < 20 ? '⚠️ Böyle giderse sıradaki maçta kadroya alınmayacaksın! Dinlen.' : next < 40 ? '⚠️ Sıradaki maça yedek başlarsın. Rejenerasyon/spa ile toparlan.' : '✅ Sıradaki maça hazır olacaksın.';
   return `<div class="sum-en"><div class="se-row"><div><small>MAÇ SONU ENERJİN</small><b style="color:${col(end)}">🔋 ${end}</b></div><div class="se-arrow">➜</div><div style="text-align:right"><small>SIRADAKİ MAÇA (7 GÜN)</small><b style="color:${col(next)}">${next} <i>+${reg}</i></b></div></div>
     <div class="en-bar mt4"><i style="width:${end}%;background:${col(end)}"></i><span class="se-gain" style="left:${end}%;width:${next - end}%"></span><u style="left:20%"></u><u style="left:40%"></u></div><div class="small mt4" style="color:#e0dcff">${note}</div></div>`;
 }
