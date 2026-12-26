@@ -4,10 +4,10 @@
  "description": "2.5D futbol kariyer oyunu",
  "start_url": "./index.html",
  "scope": "./",
- "display": "fullscreen",
+ "display": "standalone",
  "orientation": "portrait",
- "background_color": "#052e16",
- "theme_color": "#14532d",
+ "background_color": "#05230f",
+ "theme_color": "#0b3b1c",
  "lang": "tr",
  "icons": [
   {

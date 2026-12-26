@@ -1928,6 +1928,9 @@ html,body{background:#082e14!important}
 .cz-entry-icons{font-size:62px!important;gap:24px!important}
 .cz-entry-sub{font-size:15px!important}
 .cz-entry-go{font-size:20px!important;padding:16px 34px!important}
+/* v57: kısa pencerede alt menü pencerenin dibine tam oturur, ev çubuğu boşluğu eklenmez */
+html.shortvp .nav{padding-bottom:6px!important}
+html.shortvp .hub-main{padding-bottom:70px!important}
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -9864,7 +9867,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v56 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v57 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -11449,7 +11452,9 @@ if (SETTINGS.lang === 'en') {
     var safeTop = probe.offsetHeight || 0, portrait = window.innerHeight > window.innerWidth;
     var h = window.innerHeight;
     var gap = screen.height - h;
-    if (sa && portrait && gap > 8 && gap < 140) h = screen.height; // iOS hatası: görünüm durum çubuğu kadar kısa ölçülüyor
+    // v57: iOS bazen uygulama penceresini ekrandan kısa açıyor; pencerenin dışına çizilemez,
+    // o yüzden oyunu pencereye tam sığdırıp alt menüyü kesilmeden gösteriyoruz
+    de.classList.toggle('shortvp', !!(sa && portrait && gap > 8 && gap < 140));
     de.style.setProperty('--appH', h + 'px');
     de.classList.toggle('pwa', !!sa && safeTop > 0);
   }
