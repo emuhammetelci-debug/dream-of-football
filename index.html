@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#070d18">
+<meta name="theme-color" content="#0b3b1c">
 <title>Dream of Football</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1882,13 +1882,18 @@ html,body{background:#0d3b1e}
 /* v47: butona basınca ekran zıplamasın — sayfa içerik animasyonları kapalı */
 .hub-main>*,.tab-pane,.hub-main .card,.hub-main>*:nth-child(n){animation:none!important}
 .screen.active{animation:none!important}
+/* v48: alt menü en alta sabit (tam genişlik, ekranın dibine yapışık) */
+.nav{left:0!important;right:0!important;bottom:0!important;border-radius:20px 20px 0 0!important;padding:6px 8px calc(6px + var(--safeB))!important;border-left:0!important;border-right:0!important;border-bottom:0!important;z-index:40}
+.hub-main{padding-bottom:calc(70px + var(--safeB))!important}
+html,body{height:100%;background:#0b3b1c!important}
+#app{top:0!important;bottom:0!important;height:auto!important;min-height:100%}
 
 </style>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#0b3b1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Dream of Football">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -4840,7 +4845,7 @@ function launchParams(dirX, dirZ, power, spinX, spinY, noisy) {
   }
   if (ms.timingQ != null) speed *= 0.86 + ms.timingQ * 0.2;
   // v39: falso yeteneği + krampon → topa kenardan vurdukça çok daha fazla döner
-  const sAbs = Math.min(1.2, Math.abs(spinX || 0)), sEdge = Math.sign(spinX || 0) * Math.pow(sAbs, 1.3) * (1 + Math.max(0, sAbs - 0.55) * 1.9); // v46: topun en kenarına vurunca çok sert falso
+  const sAbs = Math.min(1.2, Math.abs(spinX || 0)), sEdge = Math.sign(spinX || 0) * Math.pow(sAbs, 1.3) * (1 + Math.max(0, sAbs - 0.6) * 0.5);
   const curve = k.style ? 0 : -sEdge * 0.0092 * clamp(0.55 + (cv - 50) * 0.016, 0.5, 1.45) * (1 + (boot.curveBonus || 0) * 0.008) * (hasPerk('falso') ? 1.15 : 1);
   if (k.shot && !k.style) speed *= 1 + (boot.powerBonus || 0) * 0.003;
   if (hasPerk('uzak') && Math.hypot(ms.sc.sx, ms.sc.sz - GOAL_Z) / U > 22 && k.shot) speed *= 1.06;
@@ -4929,9 +4934,6 @@ function launchBall(spinX, spinY) {
   if (ms.timingQ != null && ms.type !== 'drill') { const q = ms.timingQ; uiCallout(q > 0.8 ? 'MÜKEMMEL ZAMANLAMA!' : q > 0.5 ? 'İYİ ZAMANLAMA' : (timingPhase() < 0.571 ? 'ERKEN VURDUN!' : 'GEÇ KALDIN!'), q > 0.5 ? 'emerald' : 'rose'); }
   const lp = launchParams(a.dirX, a.dirZ, a.power, spinX, spinY, true);
   Object.assign(b, { vx: lp.vx, vz: lp.vz, vy: lp.vy, curve: lp.curve, inFlight: true, t: 0, idle: 0, by: 'user', mateTouched: false, loose: false });
-  { const sx = Math.abs(spinX || 0); ENG.curveShot = !ms.sc.k.style && sx > 0.45 ? Math.min(1, (sx - 0.45) / 0.5) : 0; // v46: falsoyu görünür yap
-    if (ENG.trail) { const c = ENG.curveShot > 0.5 ? 0xfacc15 : ENG.curveShot > 0 ? 0xfde68a : 0xfff3c4; ENG.trail.material.color.setHex(c); ENG.trail.material.opacity = 0.55 + ENG.curveShot * 0.4; }
-    if (ENG.curveShot > 0.7 && ms.timingQ == null) uiCallout('🌀 SERT FALSO!', 'amber'); else if (ENG.curveShot > 0.3 && ms.timingQ == null) uiToastMatch && uiToastMatch('🌀 Falsolu vuruş'); }
   if (ms.sc.k.style === 'throw') b.y = 2.3;
   if (ms.type === 'match' && !ms.pso) { const px = b.z > GOAL_Z && a.dirZ < -0.05 ? b.x + a.dirX / -a.dirZ * (b.z - GOAL_Z) : 99; const isShot = Math.abs(px) < GOAL_HALF_W + 4 && !ms.sc.passOnly && ms.sc.k.style !== 'throw'; if (isShot && Math.abs(spinX) > 0.35) ms.curveShots = (ms.curveShots || 0) + 1; if (isShot) ms.shotTries = (ms.shotTries || 0) + 1; else ms.passTries = (ms.passTries || 0) + 1; commentate(isShot ? 'shot' : 'pass'); }
   { // v19: gerçek kural — sondan ikinci rakip (kaleci dahil) ve topun önünde, rakip yarı sahada
@@ -9820,7 +9822,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v48 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
+    <div class="hint center mt12">Dream of Football v50 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
