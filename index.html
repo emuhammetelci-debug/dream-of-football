@@ -1696,7 +1696,6 @@ html,body{background:#123a6b}
 .next-card .btn-xl{padding-top:10px!important;padding-bottom:10px!important;font-size:17px!important;min-height:0!important}
 .next-card .mt12{margin-top:8px!important}
 /* ==================== v46 KOMPAKT DÜZEN (zoom yok; iPhone'da taşma olmasın) ==================== */
-html,body{overflow-x:hidden;max-width:100%}
 #app *{min-width:0}
 .hub-head{padding:calc(6px + var(--safeT)) 12px 4px!important}
 .hh-row{gap:8px}.hh-name{font-size:18px!important}
@@ -1885,15 +1884,18 @@ html,body{background:#0d3b1e}
 /* v48: alt menü en alta sabit (tam genişlik, ekranın dibine yapışık) */
 .nav{left:0!important;right:0!important;bottom:0!important;border-radius:20px 20px 0 0!important;padding:6px 8px calc(6px + var(--safeB))!important;border-left:0!important;border-right:0!important;border-bottom:0!important;z-index:40}
 .hub-main{padding-bottom:calc(70px + var(--safeB))!important}
-html,body{height:100%;background:#0b3b1c!important}
+html,body{background:#0b3b1c!important}
 #app{top:0!important;bottom:0!important;height:auto!important;min-height:100%}
+/* v50: iPhone ana ekran uygulaması — tüm ekranı doldur, üst bulanık bölgeden uzak dur */
+#app{top:0!important;bottom:auto!important;height:var(--appH,100%)!important;min-height:0!important}
+html.pwa{--safeT:calc(env(safe-area-inset-top, 0px) + 16px)}
 
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b3b1c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Dream of Football">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
@@ -9822,7 +9824,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v50 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
+    <div class="hint center mt12">Dream of Football v52 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -11395,6 +11397,24 @@ if (SETTINGS.lang === 'en') {
   if (document.body) I18N.start(); else document.addEventListener('DOMContentLoaded', () => I18N.start());
 }
 
+</script>
+<script>
+/* v50: iPhone ana ekran uygulamasında alt boşluk ve üst bulanıklık düzeltmesi */
+(function () {
+  var de = document.documentElement;
+  var probe = document.createElement('div'); probe.style.cssText = 'position:fixed;top:0;left:0;height:env(safe-area-inset-top,0px);width:1px;visibility:hidden;pointer-events:none';
+  function fix() {
+    if (!probe.parentNode && document.body) document.body.appendChild(probe);
+    var sa = window.navigator.standalone === true || (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches));
+    var safeTop = probe.offsetHeight || 0, portrait = window.innerHeight > window.innerWidth;
+    var h = window.innerHeight;
+    if (sa && portrait && safeTop > 0 && screen.height > h + 8) h = screen.height; // iOS hatası: görünüm durum çubuğu kadar kısa ölçülüyor
+    de.style.setProperty('--appH', h + 'px');
+    de.classList.toggle('pwa', !!sa && safeTop > 0);
+  }
+  window.addEventListener('resize', fix); window.addEventListener('orientationchange', function () { setTimeout(fix, 300); });
+  document.addEventListener('DOMContentLoaded', fix); setTimeout(fix, 500); setTimeout(fix, 1500);
+})();
 </script>
 </body>
 </html>
