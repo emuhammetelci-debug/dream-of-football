@@ -1943,6 +1943,19 @@ html.sa, html.sa body { height: 100vh !important; }
 .mtr-btn small{font-size:11px;font-weight:700;opacity:.8;letter-spacing:0}
 .mtr-btn.dis{opacity:.45}
 .hh-boot{flex:none;margin-left:3px;font-size:11px;letter-spacing:-.02em;font-weight:800;color:#bbf7d0;white-space:nowrap}
+.trial-ovr{margin:6px auto 0;display:inline-block;padding:6px 14px;border-radius:20px;background:rgba(250,204,21,.16);border:1px solid rgba(250,204,21,.45);font-weight:700}
+.trial-ovr b{color:#facc15;font-size:20px}
+/* v64: seçme sonu overall gösterimi */
+.ovr-reveal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,#3d5a14 0%,#0a2e14 55%,#041a0b 100%);animation:orIn .35s ease-out;cursor:pointer}
+.ovr-reveal.out{opacity:0;transition:opacity .35s}
+.or-box{text-align:center}
+.or-lbl{font-weight:900;letter-spacing:.18em;font-size:14px;color:#fde68a}
+.or-num{font-family:var(--hf,inherit);font-weight:900;font-size:150px;line-height:1;margin:10px 0;color:#facc15;text-shadow:0 0 30px rgba(250,204,21,.65),0 6px 0 rgba(0,0,0,.35);animation:orPop .7s cubic-bezier(.2,1.6,.4,1)}
+
+.or-sub{font-size:16px;font-weight:700;color:#fff}
+.or-tap{margin-top:26px;font-size:12px;opacity:.6;animation:czBob 1.6s ease-in-out infinite}
+@keyframes orIn{from{opacity:0}to{opacity:1}}
+@keyframes orPop{0%{transform:scale(.2);opacity:0}100%{transform:scale(1);opacity:1}}
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -6845,6 +6858,10 @@ function createCareer(offer) {
     pace: createState.pos === 'KANAT' ? 63 : 57, power: createState.pos === 'FORVET' ? 60 : 56, tech: createState.pos === 'ORTA SAHA' ? 59 : 55,
     pass: createState.pos === 'ORTA SAHA' ? 61 : (createState.pos === 'KANAT' ? 58 : 55), freekick: 53, penalty: 54
   });
+  { // v64: seçme performansı başlangıç overall'ını belirler (2/7 → 55 … 7/7 → 60)
+    const tg = createState.trialGoals, target = tg != null ? clamp(53 + tg, 55, 60) : null, ks = ['pace', 'power', 'tech', 'pass', 'freekick', 'penalty'];
+    if (target != null) { let d = target - ovrOf(game); ks.forEach(k => game[k] += d); for (let i = 0; i < 6 && ovrOf(game) !== target; i++) { const s2 = Math.sign(target - ovrOf(game)); ks.forEach(k => game[k] += s2 * 0.5); } }
+  }
   game.ss = newSeasonStats();
   game.clubsHistory = [{ id: offer.club.id, from: 1 }];
   game.world = buildWorld(1, game.nationalityId, null);
@@ -9967,7 +9984,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v63 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v64 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -10010,6 +10027,7 @@ function uiBeginTrial() {
   startTrial();
 }
 function uiTrialResult(goals) {
+  createState.trialGoals = goals; // v64: başlangıç overall'ı buna göre
   const lg = LEAGUES[createState.cid];
   const ok = goals >= 2;
   const res = (ms && ms.results) || [];
@@ -10017,6 +10035,7 @@ function uiTrialResult(goals) {
     <div class="big-num ${ok ? 'green' : 'red'}">${goals}<span style="font-size:36px" class="dim">/${Math.max(5, res.length)}</span></div>
     <div class="trial-dots">${res.map((r, i) => `<span class="${r ? 'ok' : ''}">${r ? ({ defend: '🛡️', drb: '🪄', through: '🎯', header: '🗿', oneone: '🏃' }[ms && ms.list && ms.list[i]] || '⚽') : '✖'}</span>`).join('')}</div>
     <h2 class="hf" style="font-size:30px;font-weight:900">${ok ? (goals >= 7 ? 'KUSURSUZ! ' + lg.leagueName.toUpperCase() + ' KAPIDA!' : goals >= 5 ? 'DEV KULÜPLER PEŞİNDE!' : 'TEKLİFLER GELDİ!') : 'SEÇMELER BAŞARISIZ'}</h2>
+    ${ok ? `<div class="trial-ovr">Başlangıç overall'ın: <b>${clamp(53 + goals, 55, 60)}</b></div>` : ''}
     <div class="muted small mt4">${ok ? 'Gözlemciler performansını beğendi. Bir kulüp seç ve pazarlığa otur.' : 'En az 2 başarılı pozisyon gerekiyor. Tekrar deneyebilir veya başka lig seçebilirsin.'}</div></div>`;
   if (ok) {
     html += `<div class="col gap8 mt16">` + trialOffers(goals).map((o, i) => `<div class="offer">${crestHTML(o.club)}<div class="grow"><div class="b">${esc(o.club.name)}</div><div class="small dim">${esc(LEAGUES[CLUB[o.club.id].cid].leagueName)}</div><div class="small ${PLAYTIME[o.tier].col}">⏱️ ${PLAYTIME[o.tier].t}: ${PLAYTIME[o.tier].d}</div><div class="small green">${SQUAD_TIERS[o.tier].short} • ${fmt(o.wage)}/hf • ${starHTML(o.club.rep)}</div></div><button class="btn btn-gold btn-sm" onclick="uiTrialPick(${i},${goals})">PAZARLIK</button></div>`).join('') + `</div>`;
@@ -10025,6 +10044,13 @@ function uiTrialResult(goals) {
   }
   $('trialBox').innerHTML = html;
   showScreen('s-trial');
+  if (ok) { // v64: seçme sonunda başlangıç overall'ı büyükçe bir kez gösterilir
+    const v = clamp(53 + goals, 55, 60), el = document.createElement('div'); el.className = 'ovr-reveal';
+    el.innerHTML = `<div class="or-box"><div class="or-lbl">BAŞLANGIÇ OVERALL'IN</div><div class="or-num ${cardTier(v)}">${v}</div><div class="or-sub">${goals}/7 başarılı pozisyon</div><div class="or-tap">Devam etmek için dokun</div></div>`;
+    const close = () => { if (!el.parentNode) return; el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+    el.onclick = close; setTimeout(close, 4000); $('s-trial').appendChild(el);
+    try { playSFX('fanfare'); } catch (e) {}
+  }
 }
 function uiTrialPick(i, goals) { openNegotiation(trialOffers(goals)[i]); }
 function uiNegotiation(n) {
