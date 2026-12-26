@@ -8090,8 +8090,10 @@ const PARTNER_ACTS = {
   walk: { n: 'Sahilde yürüyüş', i: '🌅', cost: () => 0, e: 4, rel: 6, mor: 5 },
   concert: { n: 'Konsere git', i: '🎸', cost: p => 600 * p.lvl, e: 10, rel: 13, mor: 8 },
   shop: { n: 'Alışverişe çık', i: '🛍️', cost: p => Math.round(900 * Math.pow(p.lvl, 1.4)), e: 7, rel: 12, mor: 3 },
-  spa: { n: 'Spa günü', i: '🧖', cost: p => 700 * p.lvl, e: -12, rel: 10, mor: 6 }
+  spa: { n: 'Spa günü', i: '🧖', cost: p => 700 * p.lvl, e: -12, rel: 10, mor: 6 },
+  night: { n: 'Romantik gece', i: '💋', cost: p => 150 * p.lvl, e: 30, rel: 17, mor: 15 } // v68: mum ışığı, şampanya... gerisi ikinizin arasında 😏
 };
+function pickOne(a) { return a[Math.floor(Math.random() * a.length)]; }
 function partnerAct(k) {
   const p = partnerObj(), a = PARTNER_ACTS[k]; if (!p) return;
   if (game.wk.pAct) return uiToast('Bu hafta sevgilinle zaten vakit geçirdin. Haftaya yine yapabilirsin.'); // v43: haftada bir aktivite
@@ -8101,6 +8103,7 @@ function partnerAct(k) {
   game.money -= c; game.energy = C100(game.energy - a.e); game.partnerRel = C100(game.partnerRel + a.rel); game.morale = C100(game.morale + a.mor);
   game.wk['p_' + k] = true; game.wk.pAct = k; game.partnerLastAct = game.totalWeeks; game.partnerWarned = false;
   if (k === 'trip') { game.fame = fameUp(2); addSocial('@futbol_gundem', `${game.name} ve ${game.partnerName} tatilde! ${p.icon}🏝️`); }
+  if (k === 'night') { saveGame(); renderHub(); return uiToast(pickOne([`💋 Mumlar yandı, ışıklar kısıldı... ${game.partnerName} ile unutulmaz bir gece 😏`, `🍾 ${game.partnerName} ile baş başa, sabaha kadar... Yorgunsun ama yüzündeki gülümseme her şeyi anlatıyor 😏`, `❤️‍🔥 Kapıya "Rahatsız etmeyin" asıldı. ${game.partnerName} ile tutkulu bir gece!`]) + ` (+${a.rel} ilişki, +${a.mor} moral, -${a.e} enerji)`); }
   saveGame(); renderHub(); uiToast(`${a.i} ${game.partnerName}: +${a.rel} ilişki, +${a.mor} moral`);
 }
 // ==================== TRIBÜN SESİ ====================
@@ -10078,7 +10081,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v67 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v69 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -11117,7 +11120,7 @@ function moraleCardHTML() {
 function loveCardHTML() {
   const p = partnerObj();
   if (p) {
-    const acts = Object.entries(PARTNER_ACTS).map(([k, a]) => { const c = a.cost(p), done = !!game.wk.pAct; return `<button class="tile ${done ? 'dis' : ''}" onclick="partnerAct('${k}')" style="padding:9px"><span class="ti" style="font-size:18px">${a.i}</span><span class="tt" style="font-size:15px">${a.n}</span><span class="td">${c ? fmt(c) + ' • ' : ''}+${a.rel} ilişki, +${a.mor} moral${done ? ' • yapıldı' : ''}</span></button>`; }).join('');
+    const acts = Object.entries(PARTNER_ACTS).map(([k, a]) => { const c = a.cost(p), done = !!game.wk.pAct; return `<button class="tile ${done ? 'dis' : ''}" onclick="partnerAct('${k}')" style="padding:9px"><span class="ti" style="font-size:18px">${a.i}</span><span class="tt" style="font-size:15px">${a.n}</span><span class="td">${c ? fmt(c) + ' • ' : ''}+${a.rel} ilişki, +${a.mor} moral${a.e >= 20 ? ` • <b style="color:#fca5a5">-${a.e} enerji</b>` : ''}${done ? ' • yapıldı' : ''}</span></button>`; }).join('');
     const weekMor = ((game.partnerRel - 50) * 0.16 * (0.8 + p.lvl * 0.1));
     return `<div class="card" style="border-color:rgba(244,114,182,.4);background:linear-gradient(160deg,#2a1230,#111c30)"><div class="card-t">💖 AŞK HAYATI<span class="r">${game.partnerWeeks + ' haftadır birlikte'}</span></div>
       <div class="row gap12"><div class="ii" style="width:54px;height:54px;border-radius:16px;background:rgba(244,114,182,.18);display:flex;align-items:center;justify-content:center;font-size:28px">${p.icon}</div>
