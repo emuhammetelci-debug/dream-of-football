@@ -1931,6 +1931,9 @@ html,body{background:#082e14!important}
 /* v57: kısa pencerede alt menü pencerenin dibine tam oturur, ev çubuğu boşluğu eklenmez */
 html.shortvp .nav{padding-bottom:6px!important}
 html.shortvp .hub-main{padding-bottom:70px!important}
+/* v58: iOS ana ekran uygulaması alt boşluk düzeltmesi — kökü 100vh yapınca iOS pencereyi tam ekrana büyütüyor */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh !important; } }
+html.sa, html.sa body { height: 100vh !important; }
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -9867,7 +9870,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v57 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v58 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -11457,8 +11460,9 @@ if (SETTINGS.lang === 'en') {
     de.classList.toggle('shortvp', !!(sa && portrait && gap > 8 && gap < 140));
     de.style.setProperty('--appH', h + 'px');
     de.classList.toggle('pwa', !!sa && safeTop > 0);
+    de.classList.toggle('sa', !!sa);
   }
-  window.addEventListener('resize', fix); window.addEventListener('orientationchange', function () { setTimeout(fix, 300); });
+  window.addEventListener('resize', fix); if (window.visualViewport) visualViewport.addEventListener('resize', fix); setTimeout(fix, 1000); setTimeout(fix, 3000); window.addEventListener('orientationchange', function () { setTimeout(fix, 300); });
   document.addEventListener('DOMContentLoaded', fix); setTimeout(fix, 500); setTimeout(fix, 1500);
 })();
 </script>
