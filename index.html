@@ -1889,6 +1889,38 @@ html,body{background:#0b3b1c!important}
 /* v50: iPhone ana ekran uygulaması — tüm ekranı doldur, üst bulanık bölgeden uzak dur */
 #app{top:0!important;bottom:auto!important;height:var(--appH,100%)!important;min-height:0!important}
 html.pwa{--safeT:calc(env(safe-area-inset-top, 0px) + 16px)}
+/* v52: yazılar bir tık büyük — okunaklı ama yine kompakt */
+.hh-name{font-size:20px!important}.hub-head .crest{width:36px;height:36px;font-size:12px}
+.money-pill .m{font-size:19px}.money-pill .w{font-size:12px}
+.en-h{font-size:11px!important}.en-h b{font-size:18px!important}
+.submenu button{font-size:12.5px!important;padding:7px 2px!important}.submenu button .si{font-size:16px!important}
+.nav button{font-size:11px!important}
+.card-t{font-size:13px!important}
+.line-list{font-size:13px}.line-list>div{padding:6px 10px}
+.stat-box .v{font-size:20px}.stat-box .k{font-size:10.5px}
+.alert{font-size:13px}
+.tile .ti{font-size:20px}.tile .tt{font-size:15px}.tile .td{font-size:11px}
+.btn{font-size:16px}.btn-sm{font-size:14px}.btn-xl{font-size:19px}
+.chip{font-size:13px;padding:6px 11px}
+.small{font-size:12.5px}.hint{font-size:12px}
+.item .it{font-size:14px}.item .id{font-size:12px}
+.tbl{font-size:13px}.tbl th{font-size:11px}.tbl .pos{font-size:14px}.tbl .pts{font-size:15px}
+.fx{font-size:13px}.fx-sub{font-size:11px}
+.lg-row b{font-size:13.5px}.lg-sub{font-size:11px}
+.rel-buy .rb-a{font-size:13.5px}.rel-buy .rb-g{font-size:11.5px}
+.post-btn .pn{font-size:12px}.post-btn .pd{font-size:10px}
+.ach .n{font-size:10.5px}.ach .d{font-size:9px}
+.qn-grid .qt{font-size:10.5px!important}.qn-grid .qi{font-size:19px!important}
+.mk-day{font-size:11px}
+.next-card .nc-team .n{font-size:15px!important}.next-card .btn-xl{font-size:17px!important}
+#sheetBody{font-size:14px}
+.submenu:has(>button:nth-child(5)) button{flex-direction:column!important;gap:1px!important;font-size:11.5px!important;padding:5px 1px!important}
+/* v53: arka plan daha koyu yeşil */
+#app{background:
+  radial-gradient(90% 35% at 50% -8%,rgba(250,204,21,.14),transparent 70%),
+  repeating-linear-gradient(180deg,rgba(255,255,255,.025) 0 64px,rgba(0,0,0,.05) 64px 128px),
+  linear-gradient(180deg,#145a2a 0%,#0f4a22 45%,#0a3819 100%)!important}
+html,body{background:#082e14!important}
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -8942,13 +8974,16 @@ function hdStep() {
   if (h.t > h.T + 0.3) { // kaçırdı
     ms.hdx = null; sceneFx(false); sceneRing(false); ms.mode = 'aim'; b.inFlight = false;
     b.vx = (h.H.x - h.S.x) * 0.006; b.vz = (h.H.z - h.S.z) * 0.006;
-    resolveChance('miss', 'Kafayı vuramadın, top üstünden geçti.');
+    resolveChance('miss', h.late ? 'Geç sıçradın, top kafanın üstünden geçti.' : 'Kafayı vuramadın, top üstünden geçti.');
   }
 }
 function hdRelease(aim) {
-  const h = ms.hdx; if (!h || h.aim) return;
+  const h = ms.hdx; if (!h || h.aim || h.late) return;
   const off = h.t - h.T; // negatif: erken
   h.q = clamp(1 - Math.max(0, Math.abs(off) - h.win * 0.5) / (h.win * 2.2), 0, 1);
+  if (off > 0 && h.q <= 0.45) { // v52: geç kaldıysan top geçmiştir — vuruş yok, pozisyon başarısız
+    h.late = true; h.jumpT = h.t; uiCallout('GEÇ KALDIN!', 'rose'); return;
+  }
   h.aim = aim; h.aimAt = Math.max(h.t, h.T - 0.02); h.jumpT = h.t - 0.12;
   const tag = h.q > 0.8 ? ['MÜKEMMEL ZAMANLAMA!', 'emerald'] : h.q > 0.45 ? ['İYİ ZAMANLAMA', 'amber'] : [off < 0 ? 'ERKEN SIÇRADIN!' : 'GEÇ KALDIN!', 'rose'];
   uiCallout(tag[0], tag[1]);
@@ -9824,7 +9859,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v52 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
+    <div class="hint center mt12">Dream of Football v54 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin</div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
