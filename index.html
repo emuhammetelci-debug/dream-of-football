@@ -1934,6 +1934,11 @@ html.shortvp .hub-main{padding-bottom:70px!important}
 /* v58: iOS ana ekran uygulaması alt boşluk düzeltmesi — kökü 100vh yapınca iOS pencereyi tam ekrana büyütüyor */
 @media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh !important; } }
 html.sa, html.sa body { height: 100vh !important; }
+/* v59: açılır pencereler alt menünün üstünde */
+.nav{z-index:9!important}
+.sheet-wrap{z-index:60!important}
+.modal-ov{z-index:70!important}
+.sheet-body{padding-bottom:calc(16px + var(--safeB))!important}
 
 </style>
 <link rel="manifest" href="manifest.json">
@@ -9870,7 +9875,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();uiGuide()">🧭 Menü rehberini tekrar göster</button>
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
-    <div class="hint center mt12">Dream of Football v58 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v59 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
