@@ -2478,6 +2478,9 @@ body.rm .mo-rays,body.rm .lx-flood,body.rm .mo-dust,body.rm .cont-card::after{di
 #minFlash{display:none!important} /* v83: skor tabelası zaten gösteriyor, kaleyi kapatmasın */
 .comm-bar{bottom:calc(128px + var(--safeB,0px))!important}
 
+/* v83: maç ekranında bulanıklık efektleri kapalı — telefonda çok pahalı (ısınma/kasma) */
+#s-match *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
 </style>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0b3b1c">
@@ -2487,7 +2490,7 @@ body.rm .mo-rays,body.rm .lx-flood,body.rm .mo-dust,body.rm .cont-card::after{di
 <meta name="apple-mobile-web-app-title" content="Dream of Football">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" href="icon-192.png">
-<script>var APP_BUILD='v83';
+<script>var APP_BUILD='v84';
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(r){try{r.update()}catch(e){}})})}
 /* v76: telefonda eski sürüm kalmasın — sunucudaki sürüm farklıysa önbelleği temizleyip yenile */
 function ykUpd(force){if(location.protocol.indexOf('http')!==0)return;var s=document.querySelector('.screen.active');if(!force&&s&&s.id==='s-match')return;
@@ -5019,11 +5022,14 @@ function initEngine() {
   const w = Math.max(1, box.clientWidth || innerWidth), h = Math.max(1, box.clientHeight || innerHeight);
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0b1623); scene.fog = new THREE.Fog(0x0b1623, 600, 1500);
   const camera = new THREE.PerspectiveCamera(46, w / h, 0.5, 600);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(w, h);
+  // v83: telefon için hafif mod — çözünürlük, gölge ve kenar yumuşatma telefona göre; ısınma/kasma azalır
+  const MOB = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ''));
+  ENG.mob = MOB; ENG.prMax = MOB ? 1.5 : 2;
+  const renderer = new THREE.WebGLRenderer({ antialias: !MOB || SETTINGS.gfx === 'low', powerPreference: MOB ? 'default' : 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ENG.prMax)); renderer.setSize(w, h);
   renderer.domElement.classList.add('gl-main');
   // v15: gerçek zamanlı yumuşak gölgeler
-  renderer.shadowMap.enabled = SETTINGS.gfx !== 'low'; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = SETTINGS.gfx !== 'low'; renderer.shadowMap.type = MOB ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; if (MOB) renderer.shadowMap.autoUpdate = false;
   // v28: sinematik ton eşleme (daha doğal renk ve kontrast)
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.physicallyCorrectLights = false;
   box.appendChild(renderer.domElement);
@@ -5032,7 +5038,7 @@ function initEngine() {
 
   const hemi = new THREE.HemisphereLight(0xdbeafe, 0x1a2e12, 0.75); scene.add(hemi);
   const d1 = new THREE.DirectionalLight(0xfff4d6, 0.7); d1.position.set(40, 90, 30); scene.add(d1); scene.add(d1.target);
-  d1.castShadow = true; { const ms2 = SETTINGS.gfx === 'low' ? 1024 : Math.min(4096, (renderer.capabilities && renderer.capabilities.maxTextureSize) || 2048); d1.shadow.mapSize.set(ms2, ms2); } Object.assign(d1.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 40, far: 170 }); d1.shadow.camera.updateProjectionMatrix(); d1.shadow.bias = -0.0004; d1.shadow.normalBias = 0.03; d1.shadow.radius = 3; // v30: daha sık doku = keskin, temiz gölge
+  d1.castShadow = true; { const ms2 = SETTINGS.gfx === 'low' ? 1024 : Math.min(ENG.mob ? 2048 : 4096, (renderer.capabilities && renderer.capabilities.maxTextureSize) || 2048); d1.shadow.mapSize.set(ms2, ms2); } Object.assign(d1.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 40, far: 170 }); d1.shadow.camera.updateProjectionMatrix(); d1.shadow.bias = -0.0004; d1.shadow.normalBias = 0.03; d1.shadow.radius = 3; // v30: daha sık doku = keskin, temiz gölge
   const d2 = new THREE.DirectionalLight(0xdbeafe, 0.25); d2.position.set(-40, 70, -60); scene.add(d2);
   // Projektör kuleleri
   const flood = [], glows = [];
@@ -5194,7 +5200,23 @@ function engineFrame(now) {
   ENG.acc += dt; let n = 0;
   while (ENG.acc >= STEP && n < 6) { step(); ENG.acc -= STEP; n++; }
   if (n >= 6) ENG.acc = 0;
+  if (ENG.mob && ENG.renderer) { ENG._sf = (ENG._sf || 0) + 1; if (ENG._sf % 2 === 0) ENG.renderer.shadowMap.needsUpdate = true; } // gölgeler iki karede bir
   render(dt);
+  perfGuard(dt);
+}
+// v83: otomatik performans koruması — kare süresi uzarsa önce çözünürlüğü, sonra sinematik efekti hafifletir
+function perfGuard(dt) {
+  if (!ENG.mob || !ENG.renderer || document.hidden) return;
+  const P = ENG.perf || (ENG.perf = { t: 0, n: 0, sum: 0, lvl: 0, warm: 0 });
+  P.warm += dt; if (P.warm < 3) return; // ilk saniyeleri sayma (yükleme)
+  P.t += dt; P.n++; P.sum += dt;
+  if (P.t < 2.5) return;
+  const avg = P.sum / P.n; P.t = 0; P.n = 0; P.sum = 0;
+  if (avg > 0.024 && P.lvl < 3) { P.lvl++;
+    if (P.lvl === 1) { ENG.prMax = 1.25; }
+    else if (P.lvl === 2) { ENG.prMax = 1; }
+    else { window.__noPfx = 1; }
+    try { ENG.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, ENG.prMax)); resizeEngine(); } catch (e) {} }
 }
 
 // ---------- Forma renkleri ----------
@@ -7358,7 +7380,7 @@ function pfxInit() {
   const R = ENG.renderer, gl2 = R.capabilities && R.capabilities.isWebGL2, opt = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat };
   PFX.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   PFX.rt = gl2 && THREE.WebGLMultisampleRenderTarget ? new THREE.WebGLMultisampleRenderTarget(4, 4, opt) : new THREE.WebGLRenderTarget(4, 4, opt);
-  if (PFX.rt.samples !== undefined) PFX.rt.samples = 4;
+  if (PFX.rt.samples !== undefined) PFX.rt.samples = ENG.mob ? 2 : 4;
   PFX.aa = !(gl2 && THREE.WebGLMultisampleRenderTarget);
   PFX.ra = new THREE.WebGLRenderTarget(4, 4, opt); PFX.rb = new THREE.WebGLRenderTarget(4, 4, opt);
   PFX.bright = pfxQuad(`uniform sampler2D t; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = dot(c, vec3(.2126,.7152,.0722)); float k = smoothstep(.62, .95, l); gl_FragColor = vec4(c * k, 1.0); }`, { t: { value: null } });
@@ -7431,28 +7453,24 @@ function trailRibbonInit(scene) {
   const mk = (col, op) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     uniforms: { col: { value: new THREE.Color(col) }, op: { value: op } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform vec3 col; uniform float op; varying vec2 vUv; void main(){ float along = pow(vUv.x, 1.6); float edge = 1.0 - abs(vUv.y * 2.0 - 1.0); edge = smoothstep(0.0, 1.0, edge); float core = pow(edge, 6.0); vec3 c = mix(col, vec3(1.0), core * 0.8); gl_FragColor = vec4(c * (edge * 0.7 + core) * along * op, 1.0); }' });
-  ENG.rib = new THREE.Mesh(g, mk('#ffd98a', 0.9)); ENG.rib.frustumCulled = false; ENG.rib.visible = false; scene.add(ENG.rib);
-  ENG.ribGlow = new THREE.Mesh(g, mk('#ffb347', 0.28)); ENG.ribGlow.frustumCulled = false; ENG.ribGlow.visible = false; ENG.ribGlow.scale.set(1, 1, 1); scene.add(ENG.ribGlow);
-  ENG.ribW = [];
+    fragmentShader: 'uniform vec3 col; uniform float op; varying vec2 vUv; void main(){ float along = pow(vUv.x, 1.6); float edge = 1.0 - abs(vUv.y * 2.0 - 1.0); edge = smoothstep(0.0, 1.0, edge); gl_FragColor = vec4(col * edge * along * op, 1.0); }' });
+  ENG.rib = new THREE.Mesh(g, mk('#ffffff', 0.5)); ENG.rib.frustumCulled = false; ENG.rib.visible = false; scene.add(ENG.rib);
+  ENG.ribV = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()]; ENG.ribP = [];
 }
-function trailRibbonUpdate(b) {
+function trailRibbonUpdate(b) { // v83: ince, şeffaf, rüzgar gibi beyaz iz (renk yok)
   const P = ENG.trailPts, n = P.length, on = b.inFlight && n > 2 && ms && ms.mode !== 'replay';
-  ENG.rib.visible = ENG.ribGlow.visible = on; if (!on) return;
-  const pts = []; for (let i = 0; i < TRAIL_N; i++) { const p = P[Math.max(0, Math.min(n - 1, Math.round(i * (n - 1) / (TRAIL_N - 1))))]; pts.push(p); }
-  pts[TRAIL_N - 1] = [b.x, b.y, b.z];
-  const sp = Math.hypot(b.vx, b.vy, b.vz), w0 = BALL_R * (0.55 + Math.min(1, sp * 1.2) * 0.5);
-  const cam = ENG.camera.position, arr = ENG.rib.geometry.attributes.position.array, v = new THREE.Vector3(), t = new THREE.Vector3(), s = new THREE.Vector3();
+  ENG.rib.visible = on; if (!on) return;
+  const pts = ENG.ribP; for (let i = 0; i < TRAIL_N; i++) pts[i] = P[Math.max(0, Math.min(n - 1, Math.round(i * (n - 1) / (TRAIL_N - 1))))];
+  const last = ENG._ribLast || (ENG._ribLast = [0, 0, 0]); last[0] = b.x; last[1] = b.y; last[2] = b.z; pts[TRAIL_N - 1] = last;
+  const w0 = BALL_R * 0.16, cam = ENG.camera.position, arr = ENG.rib.geometry.attributes.position.array, [v, t, s] = ENG.ribV;
   for (let i = 0; i < TRAIL_N; i++) {
     const a = pts[Math.max(0, i - 1)], c = pts[Math.min(TRAIL_N - 1, i + 1)], p = pts[i];
     t.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]); if (t.lengthSq() < 1e-8) t.set(0, 0, 1); t.normalize();
     v.set(cam.x - p[0], cam.y - p[1], cam.z - p[2]).normalize(); s.crossVectors(t, v); if (s.lengthSq() < 1e-8) s.set(1, 0, 0); s.normalize();
-    const f = i / (TRAIL_N - 1), w = w0 * Math.pow(f, 0.7);
-    arr.set([p[0] + s.x * w, p[1] + s.y * w, p[2] + s.z * w, p[0] - s.x * w, p[1] - s.y * w, p[2] - s.z * w], i * 6);
+    const w = w0 * (0.3 + 0.7 * (i / (TRAIL_N - 1))), k = i * 6;
+    arr[k] = p[0] + s.x * w; arr[k + 1] = p[1] + s.y * w; arr[k + 2] = p[2] + s.z * w; arr[k + 3] = p[0] - s.x * w; arr[k + 4] = p[1] - s.y * w; arr[k + 5] = p[2] - s.z * w;
   }
-  ENG.rib.geometry.attributes.position.needsUpdate = true; ENG.rib.geometry.computeBoundingSphere();
-  ENG.ribGlow.position.set(0, 0, 0);
-  const curve = Math.abs(b.curve || 0) > 0.0004; ENG.rib.material.uniforms.col.value.set(curve ? '#9be7ff' : '#ffd98a'); ENG.ribGlow.material.uniforms.col.value.set(curve ? '#38bdf8' : '#ffb347');
+  ENG.rib.geometry.attributes.position.needsUpdate = true;
 }
 // ==================== v83: VURUŞ ANI EFEKTİ — topun vurulan noktası + şok halkası + kıvılcımlar ====================
 function fxRadialTex(stops) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); stops.forEach(([o, col]) => g.addColorStop(o, col)); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); }
@@ -11340,7 +11358,7 @@ function uiOpenSettings() {
       <button class="btn btn-ghost w100 mt8" onclick="uiCloseSheet();game=null;showScreen('s-menu')">🏠 Ana menüye dön</button>
       <button class="btn btn-danger w100 mt8" onclick="uiResetCareer()">🗑️ Bu kariyeri sil</button>` : ''}</div>` : ''}
     <button class="btn btn-ghost w100 mt12" onclick="uiErrorLog()">🧾 Hata günlüğü${errLogRead().length ? ` (${errLogRead().length})` : ''}</button>
-    <div class="hint center mt12">Dream of Football v83 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
+    <div class="hint center mt12">Dream of Football v84 • Kayıtlar bu cihazda saklanır, dosyaya da kaydedebilirsin<br><span style="opacity:.5">ekran ${window.innerHeight}/${screen.height}/${getComputedStyle(document.documentElement).getPropertyValue('--appH')}/${navigator.standalone?'A':'S'}</span></div>`);
 }
 function uiToggleSetting(k) { SETTINGS[k] = !SETTINGS[k]; saveSettings(); const b = $('pauseSound'); if (b) b.textContent = SETTINGS.sound ? '🔊 Ses: Açık' : '🔇 Ses: Kapalı'; }
 function uiExport() {
@@ -12956,7 +12974,7 @@ function uiMinuteFlash() {
 // v71: butonlarda hafif titreşim
 document.addEventListener('click', e => { const b = e.target.closest('.btn, .tile, .todo-it, .submenu button, #hubNav button, .rel-buy'); if (b && !b.disabled) { try { triggerHaptic(8); } catch (err) {} } }, true);
 // v76: ana menüde sürüm etiketi
-try { setTimeout(() => { const e = document.getElementById('menuVer'); if (e) e.textContent = (typeof APP_BUILD !== 'undefined' ? APP_BUILD : 'v83'); }, 0); } catch (e) {}
+try { setTimeout(() => { const e = document.getElementById('menuVer'); if (e) e.textContent = (typeof APP_BUILD !== 'undefined' ? APP_BUILD : 'v84'); }, 0); } catch (e) {}
 
 // =====================================================================
 // v78: GÖRSEL DENEYİM KATMANI — geçişler, mikro animasyonlar, büyük anlar, arayüz sesleri
